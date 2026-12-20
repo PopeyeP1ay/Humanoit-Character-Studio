@@ -6,11 +6,19 @@ An independent extension of [Humanoit](https://github.com/azakhary/humanoit), co
 
 [![Code license: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE) ![Development target](https://img.shields.io/badge/development-2.9_preview-blue) ![Platform](https://img.shields.io/badge/platform-desktop_browser-lightgrey)
 
-**Based on Humanoit by Avetis Zakharyan.** Fork maintained by [PopeyeP1ay](https://github.com/PopeyeP1ay). This is an independent project and is not affiliated with Reallusion.
+**Based on Humanoit by Avetis Zakharyan.** Independent edition maintained by [PopeyeP1ay](https://github.com/PopeyeP1ay). This is an independent project and is not affiliated with Reallusion.
 
-> **Development status:** This page describes the locally developed 2.2–2.9 update series. Features become available in this repository once the corresponding source changes are merged. The updates are experimental; complete installation, browser, GPU and asset compatibility testing is still required. No performance or production-readiness guarantees are made.
+> **Development status:** This page describes the locally developed 2.2–2.9 update series. The custom source changes are now published on the main branch. The updates are experimental; complete installation, browser, GPU and asset compatibility testing is still required. No performance or production-readiness guarantees are made.
 
 [What's new](#whats-new-in-character-creator-29) · [Comparison](#upstream-and-this-fork) · [Installation](#run-locally) · [Controls](#play-mode-controls) · [Changelog](#development-history) · [Limitations](#known-limitations) · [Credits](#license-and-credits)
+
+## Live motion capture demo
+
+The following screen recording demonstrates the Animation workspace in Live Motion mode, with a character responding to facial tracking and adjustable capture controls.
+
+![Live motion capture demonstration](docs/media/live-motion-demo.gif)
+
+Open **Animation → Live Motion**, select your camera, grant camera permission, and calibrate a neutral pose. Adjust expression strength, smoothing and head tracking controls as needed. Live head and body tracking are experimental; the recording demonstrates the facial preview, not full-body tracking or export.
 
 ## Overview
 
@@ -84,7 +92,7 @@ These lighting effects are experimental, with no added dynamic shadows or full-s
 - Support for a phone presented to Windows/browser as a webcam.
 - Camera capture stops when Play is paused or stopped, or the editor is switched away/hidden as described by the update.
 
-A compatible installed facial rig and browser camera permission are required. No audio capture, video upload, recording, native phone pairing, head/body capture or motion export is included in this update. Tracking uses local CPU inference and may reduce FPS.
+A compatible installed facial rig and browser camera permission are required. Experimental head and body tracking modules are also present in the independent beta; their compatibility and accuracy require further testing. No audio capture, video upload, native phone pairing or motion export is claimed. Tracking uses local CPU inference and may reduce FPS.
 
 ### Performance and Windows workflow
 
@@ -132,7 +140,7 @@ Use the editor URL printed by Vite. The upstream default is `http://localhost:58
 
 Follow the [first-launch guide](docs/editor.md#first-launch) to start Companion, approve the editor connection and install the required packages. Review their terms before downloading. Optional models and native runtimes are not installed simply by running `npm ci`.
 
-If testing an unmerged development branch, check it out before running `npm ci`. The default branch may still contain the original editor until the fork changes are merged.
+The main branch contains the independent beta source. Windows launcher scripts are included, but clean-system installation still requires validation.
 
 Do not commit `node_modules`, private character assets, saved projects, credentials, runtime caches or local backup folders. See [package requirements](docs/packages.md) and the [Companion guide](docs/companion.md).
 
@@ -171,7 +179,7 @@ For a lighter preview, try Performance mode, fast tailored garments, a 256 px mi
 - No native production-ready male character rig is supplied by these changes.
 - Procedural locomotion is approximate; no full foot locking, motion-captured locomotion or exact mesh collisions.
 - No furniture sitting interaction, dynamic rigid-body furniture or persistent custom environment saving.
-- No new full-body, hand or head motion capture; no recording/export of the new live camera tracking.
+- Experimental head and body capture require further validation; hand tracking and recording/export of live camera tracking are not established.
 - Existing upstream animation/export functionality remains separate from live Play capture.
 - Not all character packages, clothing types or hairstyles support every new control.
 - No added GPU skinning or mesh LOD implementation; mirror and tracking may be expensive.
