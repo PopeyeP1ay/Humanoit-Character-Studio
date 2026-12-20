@@ -109,7 +109,7 @@ export function createOverrides(){
         relief=reliefMaps(groups,maxTextureSize)
         maps.push(relief.map)
       }
-      if(next!==key)layers.use(buildLayers(items,maxTextureSize,attachments))
+      if(next!==key)layers.use(buildLayers(items,maxTextureSize))
       if(groups){
         clearMain()
         uniforms.customMaskIndex.value=relief.maskIndex??0
@@ -136,7 +136,7 @@ export function createOverrides(){
 }
 
 export const overrideGLSL=`
-varying vec2 vTileUV,vNativeUV;
+varying vec2 vTileUV;
 uniform sampler2D customAlbedo;
 uniform highp sampler2DArray customRelief;
 uniform float customMaskIndex;

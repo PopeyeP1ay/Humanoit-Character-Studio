@@ -19,7 +19,7 @@ async function attach(s,key,bytes,name){
   s.attachments[key]=await saveAsset(bytes,name,{bytes:bytes.byteLength})
 }
 export async function buildRig(ctx,mode){
-  if(!modes.includes(mode)||ctx.s.engine!=='epic')throw Error('Choose a supported character rig.')
+  if(!modes.includes(mode)||ctx.s.engine!=='epic')throw Error('Choose a supported MetaHuman rig.')
   const step=progress(ctx)
   ctx.motion.stop()
   const s=detachRig(ctx.snapshot())
@@ -28,19 +28,18 @@ export async function buildRig(ctx,mode){
     const m=ctx.fitIdentity(false,neutral)
     const rig=joinRig(posedRig(b,m),b,m,neutral.head)
     rig.skeleton.dispose()
-    const version=import.meta.env?.HUMANOIT_PROFILE_ONLY?2:1
-    if(version===1){
-      await step('Calibrating the neutral body…')
-      await attach(s,'rigBody',await writeDNA(b,'body',m,neutral),'body.dna')
-      await step('Calibrating the face…')
-      await attach(s,'rigFace',await writeDNA(b,'face',m,neutral),'face.dna')
-    }
+    await step('Calibrating the neutral body…')
+    const body=await writeDNA(b,'body',m,neutral)
+    await step('Calibrating the face…')
+    const face=await writeDNA(b,'face',m,neutral)
     if(mode==='shapes'){
       const bytes=await fittedShapes(b.head,neutral.head,(i,n)=>step('Fitting expressions · '+i+' / '+n))
       await attach(s,'rigShapes',bytes,'expressions.ark.gz')
     }
     await step('Saving rig data…')
-    s.rig={version,mode,signature:await rigSignature({...s,rig:{version,mode}}),
+    await attach(s,'rigBody',body,'body.dna')
+    await attach(s,'rigFace',face,'face.dna')
+    s.rig={version:1,mode,signature:await rigSignature({...s,rig:{mode}}),
       options:{multi:!!ctx.rigMulti,reel:false,clip:null}}
     // The same validation path used on reopen catches nonportable recipes.
     await checkRig(normalizeProject(s,ctx.library),getAsset)
@@ -55,8 +54,8 @@ export async function removeRig(ctx){
 }
 // Fit the face directly for a game export without creating DNA files,
 // locking the editor or replacing the user's existing animation rig.
-export async function exportGame(ctx,name,onGarments,options){
-  if(ctx.s.engine!=='epic')throw Error('Choose an editable character for game export.')
+export async function exportGame(ctx,name,onGarments){
+  if(ctx.s.engine!=='epic')throw Error('Choose a MetaHuman character for game export.')
   const state=neutralState(ctx.snapshot()),step=progress(ctx)
   try{
     await step('Preparing the game skeleton…')
@@ -65,7 +64,7 @@ export async function exportGame(ctx,name,onGarments,options){
       (i,n)=>step('Fitting expressions · '+i+' / '+n))
     ctx.stage.update(m,{...state.look,shade:'studio'},false)
     return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes,game:options||true,lod:options?.lod,progress:step},{onGarments}))
+      {state,shapes,game:true,progress:step},{onGarments}))
   }finally{ctx.draw();ctx.repaint()}
 }
 export async function exportAnimation(ctx,name,onGarments){

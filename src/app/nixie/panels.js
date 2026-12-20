@@ -1,5 +1,3 @@
-import {sourceText} from '../i18n/editor-locale.js'
-import {translate} from '../i18n/engine.js'
 import {attr,clamp,div,icon,h} from '../ui.js'
 import {pref,setPref} from '../preferences.js'
 
@@ -10,6 +8,8 @@ export function handle(root,panel,left,scope=''){
     role:'separator',tabindex:0,'aria-orientation':'vertical','aria-label':'Resize '+label,
     'aria-valuemin':min,'aria-valuemax':max,title:'Drag to resize '+label+' · Double-click to reset'
   })
+  const direction=()=> (left?1:-1)*(root.classList.contains('popeye-workspace')?-1:1)
+  const panelWidth=()=> (panel.closest('.popeye-dock')||panel).offsetWidth
   function resize(width){
     const prop='--'+side+'-width'
     if(width)root.style.setProperty(prop,clamp(width,min,max)+'px')
@@ -17,28 +17,28 @@ export function handle(root,panel,left,scope=''){
   }
   resize(pref(key,0))
   new ResizeObserver(()=>{
-    if(panel.offsetWidth)grip.setAttribute('aria-valuenow',panel.offsetWidth)
+    if(panelWidth())grip.setAttribute('aria-valuenow',panelWidth())
   }).observe(panel)
   grip.onpointerdown=e=>{
     if(e.button!==0)return
     e.preventDefault()
     grip.setPointerCapture(e.pointerId)
     grip.classList.add('dragging')
-    const start=e.clientX,width=panel.offsetWidth
-    grip.onpointermove=move=>resize(width+(move.clientX-start)*(left?1:-1))
+    const start=e.clientX,width=panelWidth()
+    grip.onpointermove=move=>resize(width+(move.clientX-start)*direction())
     grip.onlostpointercapture=()=>{
       grip.onpointermove=null
       grip.classList.remove('dragging')
-      setPref(key,panel.offsetWidth)
+      setPref(key,panelWidth())
     }
   }
   grip.ondblclick=()=>{resize(0);setPref(key,0)}
   grip.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
     e.preventDefault()
-    const dir=(e.key==='ArrowRight'?1:-1)*(left?1:-1)
-    resize(e.key==='Home'?min:e.key==='End'?max:panel.offsetWidth+dir*(e.shiftKey?32:8))
-    setPref(key,panel.offsetWidth)
+    const dir=(e.key==='ArrowRight'?1:-1)*direction()
+    resize(e.key==='Home'?min:e.key==='End'?max:panelWidth()+dir*(e.shiftKey?32:8))
+    setPref(key,panelWidth())
   }
   return grip
 }
@@ -58,10 +58,9 @@ export function filterFields(ctx,fields,keep){
     ctx.fieldQuery=input.value
     const query=input.value.trim().toLowerCase()
     for(const row of rows){
-      const label=row.querySelector('label,.line-label,.metric-name')||row
-      const section=row.closest('details')?.querySelector('.section-title,summary')
-      const terms=[sourceText(label),section?sourceText(section):'',row.dataset.search||'']
-      row.hidden=!!query&&![...terms,...terms.map(translate)].join(' ').toLowerCase().includes(query)
+      const name=row.querySelector('label,.line-label,.metric-name')?.textContent||row.textContent
+      const title=row.closest('details')?.querySelector('summary')?.textContent||''
+      row.hidden=!(title+' '+(row.dataset.search||name)).toLowerCase().includes(query)
     }
     for(const g of groups){
       const children=rows.filter(row=>g.contains(row))

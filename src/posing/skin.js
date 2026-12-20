@@ -1,5 +1,3 @@
-import {predict} from '../character/student.js'
-import {direct,readComponent} from '../character/direct.js'
 import {readRuntime} from '../epic/package-reader.js'
 // Shape-dependent skinning weights for the full 54,412-vertex body. Load the
 // extra coefficient table once and share it between independent pose instances.
@@ -7,11 +5,6 @@ import {gunzipSync} from 'fflate'
 
 export async function loadPoseSkin({bytes,onProgress=()=>{},signal}={}){
   onProgress(0)
-  if(direct){
-    const data=await readComponent('skinning',signal)
-    onProgress(1)
-    return data
-  }
   const raw=bytes?new Uint8Array(bytes.buffer??bytes,bytes.byteOffset??0,bytes.byteLength):
     await readRuntime('posing/skin-v1.bin',{signal})
   onProgress(.72)
@@ -31,7 +24,7 @@ export async function loadPoseSkin({bytes,onProgress=()=>{},signal}={}){
 export function skinForShape(data){
   const fallback={offsets:data.offsets,jointIds:data.jointIds,weights:data.weights}
   const cache=new Float32Array(15).fill(NaN),neutral=new Float32Array(15)
-  let previous=null,offsets,ids,weights,result,prediction,controls
+  let previous=null,offsets,ids,weights,result
   return function update(globals,active=true){
     const table=data.poseSkin
     if(!table||!active)return fallback
@@ -42,14 +35,7 @@ export function skinForShape(data){
     if(!changed)return result
     previous=table
     cache.set(globals)
-    const {offsets:starts,jointIds,coefficients,predictor}=table
-    if(predictor){
-      prediction??=new Float64Array(jointIds.length)
-      controls??=new Float64Array(16)
-      controls[0]=1
-      controls.set(globals,1)
-      predict(predictor,controls,prediction)
-    }
+    const {offsets:starts,jointIds,coefficients}=table
     offsets??=new Uint32Array(starts.length)
     ids??=new Uint16Array(jointIds.length)
     weights??=new Float32Array(jointIds.length)
@@ -60,8 +46,8 @@ export function skinForShape(data){
       // order so exporters can cheaply retain and normalize the first four.
       for(let j=starts[i];j<starts[i+1];j++){
         const q=j*16
-        let w=predictor?prediction[j]:coefficients[q]
-        if(!predictor)for(let k=0;k<15;k++)w+=coefficients[q+1+k]*globals[k]
+        let w=coefficients[q]
+        for(let k=0;k<15;k++)w+=coefficients[q+1+k]*globals[k]
         if(w<.005)continue
         if(end-first===12&&w<=weights[end-1])continue
         if(end-first<12)end++

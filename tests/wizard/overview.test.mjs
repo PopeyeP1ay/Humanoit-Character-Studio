@@ -4,7 +4,7 @@ import {createWizard,previewSlots} from '../../src/wizard/model.js'
 import {overviewContent} from '../../src/wizard/overview.js'
 import {nodePhase,phases,workflowLabel} from '../../src/wizard/status.js'
 
-test('the overview shows the template until the first of ten real views arrives',()=>{
+test('the overview shows the brief, then the master and ten fixed views without the template',()=>{
   const {nodes}=createWizard()
   const {ideation,previews}=nodes
   ideation.messages.push({role:'user',images:['a','b','c']})
@@ -14,8 +14,7 @@ test('the overview shows the template until the first of ten real views arrives'
   assert.deepEqual(overview(ideation).images,[{slot:'master',id:'portrait'}])
   previews.outputs.template='template'
   previews.status='working'
-  assert.deepEqual(overview(previews).images,[{slot:'template',id:'template'}])
-  assert.equal(overview(previews).caption,'Template')
+  assert.deepEqual(overview(previews).images,[])
   previews.outputs['hair-side']='profile'
   assert.equal(overview(previews).caption,'1/10')
   assert.equal(overview(previews).images.at(-1).id,'profile')

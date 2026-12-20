@@ -12,8 +12,9 @@ export function showAbout(){
   dialog.append(
     div('modal-top',h('h2','','About Humanoit'),tool('X','Close dialog',close)),
     div('modal-main',
-      div('about-brand',logo,div('',h('strong','','Humanoit Editor'),span('','Version '+pkg.version))),
+      div('about-brand',logo,div('',h('strong','','Humanoit'),span('','2.9 · Based on Humanoit '+pkg.version))),
       h('p','','Create and animate 3D characters in your browser. Shape faces and bodies, style hair and clothing, and preview motion in one workspace.'),
+      h('p','','Independent local Humanoit modification; not affiliated with Reallusion.'),
       div('about-technology',credits)))
   const usage=import.meta.env.MODE==='web'?usagePreference():null
   if(usage!==null){

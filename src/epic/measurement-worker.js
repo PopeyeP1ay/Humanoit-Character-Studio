@@ -1,3 +1,4 @@
+import {readRuntime} from './package-reader.js'
 import {readEpic} from './archive.js'
 import {createNativeBody} from './native.js'
 import {createShape} from './shape.js'
@@ -6,7 +7,8 @@ let native,gesture,fitter
 self.onmessage=async({data})=>{
   try{
     if(data.root){
-      const body=await readEpic({root:data.root})
+      const bytes=await readRuntime('epic/form-v1.bin',{root:data.root})
+      const body=await readEpic({bytes})
       const shape=createShape(body)
       native=await createNativeBody(body,{shape})
       fitter=shape.fitter

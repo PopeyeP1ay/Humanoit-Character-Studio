@@ -8,10 +8,7 @@ import {readBodyState} from '../state/binary.js'
 export const athleticKey='body:athletic'
 
 export async function loadAthleticBody(body){
-  if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
-    return body.athletic??null
-  }
-  if(body.definitionField||!hasPackageFile('BodySources/Athletic.body'))return null
+  if(!hasPackageFile('BodySources/Athletic.body'))return null
   try{
     const bytes=await readAthletic()
     prepareDefinition(body,bytes)
@@ -79,13 +76,11 @@ function extract(body,{positions,v,scale,delta}){
   return depth
 }
 export function prepareDefinition(body,bytes){
-  const field=extract(body,readBodyState(bytes))
-  fields.set(body.anchor,field)
-  return field
+  fields.set(body.anchor,extract(body,readBodyState(bytes)))
 }
 export function applyDefinition(body,p,{muscleDefinition:amount}){
   if(!amount)return
-  const field=body.definitionField??fields.get(body.anchor)
+  const field=fields.get(body.anchor)
   if(!field)throw Error('This project requires the local Athletic body data.')
   const direction=normals(p,body.triangles)
   for(let i=0;i<field.length;i++){
@@ -102,7 +97,7 @@ export function applyDefinition(body,p,{muscleDefinition:amount}){
 // relief once, excluding joint translations, then scale it from the original
 // displayed surface so reversing the slider never accumulates distortion.
 export function definitionPreview(body,model,displayed,start=0){
-  const field=body.definitionField??fields.get(body.anchor)
+  const field=fields.get(body.anchor)
   if(!field)throw Error('This project requires the local Athletic body data.')
   const n=model.rest.definitionNormals??model.rest.normals
   const delta=new Float32Array(displayed.length)

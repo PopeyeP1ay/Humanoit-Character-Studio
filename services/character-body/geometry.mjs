@@ -37,10 +37,6 @@ export function surface({base,faces,positions,texcoords,u,v}){
     byKey.set(key,i)
   }
   const quads=Uint32Array.from(faces,id=>byKey.get(keys[id]))
-  return {base,diagonal:chooseDiagonals(base,faces,positions),quads,baseIndex,uv}
-}
-
-export function chooseDiagonals(base,faces,positions){
   const flip=new Uint8Array(faces.length/4)
   for(let i=0;i<faces.length;i+=4){
     const a=3*positions[faces[i]],b=3*positions[faces[i+1]]
@@ -48,7 +44,7 @@ export function chooseDiagonals(base,faces,positions){
     const ac=diagonal(base,a,b,c,d),bd=diagonal(base,b,c,d,a)
     flip[i/4]=ac.reversed!==bd.reversed?ac.reversed:ac.cost>bd.cost
   }
-  return flip
+  return {base,diagonal:flip,quads,baseIndex,uv}
 }
 
 export function masks({meta,vertexCount}){

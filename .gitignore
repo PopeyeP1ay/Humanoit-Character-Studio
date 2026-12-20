@@ -123,7 +123,6 @@ leg-widths.json
 *.dng
 *.DNG
 !/public/humanoit.png
-!/public/wizard/fitting-template.png
 !/public/humanoit-favicon.png
 !/public/hair-bust/lime-back.png
 !/public/hair-bust/lime-front.png
@@ -212,3 +211,15 @@ leg-widths.json
 *.uasset
 *.fmr
 *.fmo
+
+# Local Popeye development files
+/HumanoitData/
+/humanoit-backup/
+/launcher-logs/
+/npm-cache/
+*.backup
+*.storage-backup
+
+# Accidental command output files
+/-files*
+/bject*

@@ -1,5 +1,5 @@
 import {rigTypes,isRigged,rigSlots} from '../rig/schema.js'
-import {mappedPoses} from '../rig/morphs.js'
+import {poses} from '../rig/morphs.js'
 import {clips,labelOfClip} from '../motion/clip.js'
 import {h,div,span,button,icon,tool,info,titleRow,section,select,toggle,attr,slider,download,clamp} from './ui.js'
 import './rig-panel.css'
@@ -19,7 +19,6 @@ export function lockedPanel(ctx){
     button('Remove rig',()=>remove(ctx),'LockKeyholeOpen','secondary fill'))
 }
 function preview(ctx){
-  const poses=mappedPoses(ctx.runtime.root.head)
   const entry=()=>poses.find(p=>p.name===ctx.rigExpression)||poses.find(p=>p.name==='jawOpen')
   const amount=(s=ctx.s)=>{
     const values=Object.entries(entry().channels).sort((a,b)=>b[1]-a[1])
@@ -113,13 +112,13 @@ export function rigPanel(ctx){
     const shapes=s.rig.mode==='shapes'
     const bytes=rigSlots.reduce((v,k)=>v+(s.attachments[k]?.bytes||0),0)
     panel.append(div('pad stack',status('Rigged · 1,185 joints',true),
-      div('rig-duration',span('',shapes?'51 shapes':'Joints only'),span('',bytes?size(bytes):'Built from project')),
+      div('rig-duration',span('',shapes?'51 shapes':'Joints only'),span('',size(bytes))),
       animationOptions(ctx,shapes),
       button('Remove rig',()=>remove(ctx),'LockKeyholeOpen','secondary fill')))
     panel.append(section(ctx,'Test expressions',preview(ctx),true))
   }
   panel.append(section(ctx,'About this rig',div('stack',
-    info('Humanoit builds the rig locally from your character’s neutral shape.'),
+    info('Humanoit builds this rig locally using the installed MetaHuman templates. Epic’s cloud rigging service is separate.'),
     info('The 27 shared joints appear once. Save the project to keep the full rig. The portable GLB fits four influences per vertex.'),
     info('The 51 ARKit poses omit a separate Mouth Close. A tongue roll channel is unavailable. Play shape clips separately from facial joint tracks.')),false))
   return panel

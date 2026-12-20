@@ -35,7 +35,7 @@ function remember(rig,id,snapshot,layers,t){
   let validated=null
   if(layers){
     validated=Object.fromEntries(['geom','defn','jbmd'].map(k=>[k,Uint8Array.from(layers.get(k).payload)]))
-    if(t.desc&&equalBytes(layers.get('desc').payload,t.desc))validated.desc=t.desc
+    if(equalBytes(layers.get('desc').payload,t.desc))validated.desc=t.desc
   }
   items.set(id,{snapshot:copy,layers:validated})
 }
@@ -87,10 +87,8 @@ async function resolveState(rig,head,desc,snapshot,layers,t){
   return head
 }
 let loaded
-export async function readArchive(){
-  return unpackFaceArchive(await readRuntime('dna/face-v1.bin'))
-}
-export function unpackFaceArchive(bytes){
+async function readArchive(){
+  const bytes=await readRuntime('dna/face-v1.bin')
   const raw=gunzipSync(bytes)
   const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength)
   const size=view.getUint32(4,true),start=8+((size+3)&~3)
@@ -294,9 +292,7 @@ export async function importFaceDNA(b,file,{headOptions,inspect=false}={}){
   return faceTask(async()=>{
     const bytes=await fileBytes(file)
     const {version,layers}=directory(bytes)
-    const desc=descriptor(layers.get('desc').payload,8)
-    const t=import.meta.env?.HUMANOIT_PROFILE_ONLY
-      ?await (await import('./import-layout.js')).faceImportLayout(layers):await assembly()
+    const desc=descriptor(layers.get('desc').payload,8),t=await assembly()
     for(const k of ['bhvr','mlbh','rbfb','rbfe','jbmd','twsw']){
       const layer=layers.get(k)
       requireDNA(layer?.revision===t.parts[k]&&(equalBytes(layer.payload,t[k])||k==='jbmd'&&equalBytes(layer.payload,t.shortJbmd)),
@@ -339,11 +335,6 @@ export async function faceLayout(key){
 // The two thin eye surfaces share the same lid anchors and tear-duct
 // constraints as the DNA writer. Prepare them lazily for material previews.
 export async function eyeAccessoryFit(){
-  if(import.meta.env?.HUMANOIT_PROFILE_ONLY){
-    const {readScanProfile}=await import('../character/direct.js')
-    const {lidSurface}=await import('../portrait/lid-surface.js')
-    return lidSurface((await readScanProfile()).customFaceCurves)
-  }
   const t=await assembly()
   function part(i){
     const r=new Reader(t['uv'+i]),layout=new Reader(t['topology'+i]),n=r.u32()
@@ -370,9 +361,6 @@ export async function eyeAccessoryFit(){
     }
     return {ids,uv,triangles:Uint16Array.from(triangles)}
   }
-  return eyeFitter(t,part(5),part(7))
-}
-function eyeFitter(t,shell,tear){
   function fit(anchor,left,right){
     const p=[]
     p[0]=anchor;p[3]=left;p[4]=right
@@ -385,5 +373,5 @@ function eyeFitter(t,shell,tear){
     }
     return {shell:p[5],tear:p[7]}
   }
-  return {shell,tear,fit}
+  return {shell:part(5),tear:part(7),fit}
 }

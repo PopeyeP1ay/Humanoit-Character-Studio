@@ -6,7 +6,7 @@ import {createWizard} from '../../src/wizard/model.js'
 // Replace the GPU/model boundaries with deterministic local results. Exercise
 // the real wizard dispatch, isolation of the reference board and final edit.
 const mocks={
-  packages:'export function packageStatus(){throw Error("Unexpected package check")}',
+  packages:'export const packageStatus=async()=>({installed:["face"]})',
   detect:`export async function detect(image){
     const points=[]
     for(const [i,x] of [[33,-.2],[263,.2],[1,image.src.endsWith('profile')?.2:0]])points[i]={x,confidence:1}
@@ -41,9 +41,8 @@ const mocks={
   }`,
   portrait:`export async function fitPortraitLips(ctx,image,{shape,signal,progress}){
     signal.throwIfAborted()
-    if(ctx.loading)throw Error('wrong lip fit')
+    if(shape!==false||ctx.loading)throw Error('wrong lip fit')
     progress('Capturing')
-    if(shape)return {head:{...ctx.s.head,values:{eyeSize:4,mouthWidth:7}},look:{lipMap:'wrong'},info:{before:8,after:3}}
     if(ctx.s.look.skip)return {info:{skipped:true,warning:'Uncertain trace.'}}
     return {look:{lipMap:'new',shade:'studio'},head:{},info:{warning:'Check the contact shadow.'}}
   }`
@@ -74,9 +73,7 @@ function fixture(t){
     s:{engine:'epic',attachments:{faceReferenceFront:{id:'existing',x:27}},pose:'keep',
       head:{teeth:{jawOpen:7},expression:'smile',rawExpression:{blink:1},values:{eyeSize:2}},
       look:{hair:'custom',showHair:true,shade:'clay',eyeColor:'original',lipMap:'original'}},
-    motion:{},body:{triangles:[0,1,2],head:{apply:(_,h)=>({head:{anchor:new Float32Array([
-      0,0,0,1,0,0,0,h.expression?.blink===.68&&h.values?.mouthWidth&&h.bad?-1:1,0
-    ])}})}},stage:{render(){}},dom:{busy:{}},edits:[],draws:0,
+    motion:{},body:{head:{}},stage:{render(){}},dom:{busy:{}},edits:[],draws:0,
     fitIdentity(){},snapshot(){return structuredClone(this.s)},draw(){this.draws++},
     async task(label,run){
       this.loading=true
@@ -102,8 +99,7 @@ test('each stage commits once, leaving references, pose, expression, hair and sh
     ['lighting',{keyPower:65}],
     ['brows',{browColor:'new'},{anatomy:{left:{hairPeak:8}}}],
     ['eyes',{},{values:{eyeSize:4},anatomy:{left:{irisHeight:7}}}],
-    ['lips',{lipMap:'new'}],
-    ['lip-shape',{},{values:{eyeSize:4,mouthWidth:7}}]
+    ['lips',{lipMap:'new'}]
   ]){
     const before=ctx.snapshot(),count=ctx.edits.length
     const message=await fitPortrait({...opts,stage,imageId:stage==='skin'?'portrait':undefined})
@@ -115,7 +111,7 @@ test('each stage commits once, leaving references, pose, expression, hair and sh
     assert.deepEqual(ctx.edits.at(-1).before,before)
     assert.deepEqual(ctx.s,{...before,look:{...before.look,...look},head:{...before.head,...head}})
   }
-  assert.equal(ctx.draws,7)
+  assert.equal(ctx.draws,6)
 })
 
 test('declined fits report a reason and do not create undo history',async t=>{
@@ -148,7 +144,7 @@ test('only available local frontal portraits on an editable active project can b
     await assert.rejects(fitPortrait({...opts,imageId}),/front portrait/)
   await assert.rejects(fitPortrait({...opts,imageId:'profile'}),/both eyes/)
   await assert.rejects(fitPortrait({...opts,imageUrl:()=>'/external'}),/unavailable/)
-  await assert.rejects(fitPortrait({...opts,stage:'lip-tone'}),/stage/)
+  await assert.rejects(fitPortrait({...opts,stage:'lip-shape'}),/stage/)
   ctx.s.look.creatorMaterials={enabled:true}
   await assert.rejects(fitPortrait(opts),/inheritance/)
   ctx.s.rig={}
@@ -156,13 +152,4 @@ test('only available local frontal portraits on an editable active project can b
   opts.state.paused=true
   await assert.rejects(fitPortrait(opts),/resume/)
   assert.equal(ctx.edits.length,0)
-})
-
-test('a lip shape that folds during a partial blink preserves the entire project',async t=>{
-  const opts=fixture(t)
-  opts.ctx.s.head.bad=true
-  const before=opts.ctx.snapshot()
-  assert.match(await fitPortrait({...opts,stage:'lip-shape'}),/failed motion/)
-  assert.deepEqual(opts.ctx.s,before)
-  assert.equal(opts.ctx.edits.length,0)
 })

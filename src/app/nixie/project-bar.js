@@ -130,7 +130,7 @@ export function projectBar(ctx){
       el.classList.toggle('active',p.current)
       if(label.ariaCurrent!==String(p.current))label.ariaCurrent=String(p.current)
       if(p.current){
-        const title=p.name+' · Humanoit Editor'
+        const title=p.name+' · Humanoit'
         if(document.title!==title)document.title=title
         if(selected!==p.session){
           selected=p.session

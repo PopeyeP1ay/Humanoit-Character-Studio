@@ -1,19 +1,17 @@
-import {nativeTiles,nativeFootMap} from '../character/direct.js'
 import {footsiePreset} from '../content/starter.js'
 import {fillPipelines,setPipelineValues} from '../studio/preview-pipelines.js'
 import {applyFeet,validateFeet} from '../extremities/foot-presets.js'
 import {installFootResidual} from '../extremities/foot-residual.js'
 import {installFootComplexion} from '../extremities/foot-complexion.js'
-import {footsieBytes,footsieJSON,footBinding} from '../platform/footsie.js'
+import {footsieBytes,footsieJSON,footsieData} from '../platform/footsie.js'
 
-let profile,loaded
-export const currentFootProfile=()=>loaded
+let profile
 export function usesFootProfile(s){
   return ['left','right'].some(side=>(s.digits?.[side]?.footResidual??s.digits?.footResidual)>0||
     s.look?.footDetail?.[side]?.studySkin>0)
 }
 
-// Load fitted surface data once, on first use. A missing package must
+// Load private surface data once, on first use. A missing package must
 // leave saved measurements intact and other identities fully usable.
 export function loadFootProfile(){
   return profile??=read().catch(error=>{profile=null;throw error})
@@ -21,9 +19,9 @@ export function loadFootProfile(){
 async function read(){
   const identity=validateFeet(await footsieJSON('identity.json'))
   const [residual,complexion,fit]=await Promise.all([
-    footsieBytes('residual.bin'),nativeTiles?nativeFootMap():footsieBytes('complexion.bin'),footBinding()
+    footsieBytes('residual.bin'),footsieBytes('complexion.bin'),footsieData('fit')
   ])
-  installFootComplexion(complexion,nativeTiles?2048:1024)
+  installFootComplexion(complexion)
   installFootResidual(residual,fit)
   for(const side of ['left','right']){
     const d=identity[side].digits
@@ -39,8 +37,7 @@ async function read(){
       veins:39,toeOcclusion:34,nailOcclusion:12
     })
   }
-  loaded={...footsiePreset,identity}
-  return loaded
+  return {...footsiePreset,identity}
 }
 
 // Only a new study owns the lighting and complexion. Applying the library
