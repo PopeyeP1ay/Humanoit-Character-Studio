@@ -6,6 +6,12 @@
 
 HUMANOIT is a browser-based 3D character editor. The upstream project provides the foundations for character shaping, hair, clothing, posing, animation and export. This fork adds a Play sandbox, preview cameras and lighting, secondary motion controls, Windows startup tooling and a Live Motion workspace.
 
+## Live Motion demo
+
+[![HUMANOIT tracking a smile, blinks and head turns in Live Motion](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Preview.webp)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4)
+
+[Download the full 19-second demo (MP4, 8.4 MB)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4)
+
 The **2.9** interface label describes the fork’s experimental feature series. The Git tag identifies a release and the version in package.json identifies the underlying editor package. Use the exact Git commit when reporting a problem.
 
 ## Explore the editor
