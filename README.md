@@ -1,7 +1,3 @@
-
-
-https://github.com/user-attachments/assets/68c99660-823b-4d2d-bd60-946b214cc267
-
 # Humanoit Character Studio
 
 **Character Creator 2.9 · Experimental preview**
@@ -20,7 +16,7 @@ An independent extension of [Humanoit](https://github.com/azakhary/humanoit), co
 
 The following screen recording demonstrates the Animation workspace in Live Motion mode, with a character responding to facial tracking and adjustable capture controls.
 
-![Live motion capture demonstration](docs/media/live-motion-demo.gif)
+https://github.com/user-attachments/assets/68c99660-823b-4d2d-bd60-946b214cc267
 
 Open **Animation → Live Motion**, select your camera, grant camera permission, and calibrate a neutral pose. Adjust expression strength, smoothing and head tracking controls as needed. Live head and body tracking are experimental; the recording demonstrates the facial preview, not full-body tracking or export.
 
