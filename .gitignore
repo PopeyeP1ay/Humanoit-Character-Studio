@@ -181,23 +181,6 @@ leg-widths.json
 !/public/thumbs/features/*.webp
 !/public/thumbs/garments/*.webp
 
-# Reviewed documentation images. The package audit also pins their contents.
-!/docs/images/banner.webp
-!/docs/images/clay.webp
-!/docs/images/clothing.webp
-!/docs/images/companion.webp
-!/docs/images/editor.webp
-!/docs/images/eye-motion.webp
-!/docs/images/face.webp
-!/docs/images/hair.webp
-!/docs/images/hand.webp
-!/docs/images/iris.webp
-!/docs/images/pattern.webp
-!/docs/images/ribbon.webp
-!/docs/images/stance.webp
-!/docs/images/studio.webp
-!/docs/images/tiptoe.webp
-!/docs/images/wire.webp
 
 # Prepared assets and managed downloads live outside source.
 /src/clothing/assets/stocking-*
@@ -223,3 +206,7 @@ leg-widths.json
 # Accidental command output files
 /-files*
 /bject*
+
+/docs/images/
+/docs/media/
+humanoit-home.local

@@ -41,10 +41,10 @@ export const packageBase='/api/humanoit/packages'
 export const fileRoute=key=>packageBase+'/file/'+key
 export const modelRoute=id=>packageBase+'/model/'+id
 export const models={
-  face:{title:'Face landmarks',use:'Find facial features in a reference photo.',bytes:3758596,
+  face:{title:'Face landmarks',use:'Find facial features in photos or live camera frames.',bytes:3758596,
     url:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
     sha256:'64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'},
-  pose:{title:'Body landmarks',use:'Match a pose and silhouette to a reference photo.',bytes:9398198,
+  pose:{title:'Body landmarks',use:'Match a pose in photos or live camera frames.',bytes:9398198,
     url:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
     sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'}
 }

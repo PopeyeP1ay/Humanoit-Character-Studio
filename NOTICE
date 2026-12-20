@@ -1,0 +1,27 @@
+HUMANOIT Character Studio
+Independent edition maintained by PopeyeP1ay
+https://github.com/PopeyeP1ay/Humanoit-Character-Studio
+
+Based on Humanoit
+https://github.com/azakhary/humanoit
+Copyright (c) 2026 Avetis Zakharyan and Humanoit contributors
+
+This fork incorporates modifications to interactive playback, camera and
+lighting previews, regional motion controls, live capture and startup tools.
+See the version history for individual contributions.
+
+The original MIT notice and permission text are in LICENSE. See LICENSES.md
+for scope and exclusions. This notice makes no additional grant. Product
+names identify their respective projects. No endorsement is implied.
+
+The distribution includes, where applicable, the NixieFX UI, GroomLab curl
+adaptation, AnyHair solver, Separable SSS, MediaPipe, fonts and other
+dependencies. Retain the complete licenses and component notices at the
+paths listed in THIRD_PARTY_NOTICES.md and public/licenses/index.html.
+
+Uses Separable SSS. Copyright (C) 2012 by Jorge Jimenez and Diego Gutierrez.
+Uses Separable SSS. Copyright (C) 2011 by Jorge Jimenez and Diego Gutierrez.
+
+Keep the applicable original notices, including copyright, patent,
+trademark, attribution and modification notices. Each optional component,
+downloaded asset and user-provided work retains its own terms.

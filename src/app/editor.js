@@ -1,3 +1,4 @@
+import {stopMotionOnTabChange} from './motion-navigation.js'
 import {addGarmentPreset} from '../clothing/atelier.js'
 import {starter} from '../content/starter.js'
 import {hasClothing} from '../clothing/visibility.js'
@@ -625,7 +626,6 @@ const ctx={
     }
   },
   switchTab(id,preserve=false,sub){
-    if(ctx.tab==='Animation'&&['Play','Live Motion'].includes(ctx.sub)&&(id!=='Animation'||(sub&&sub!==ctx.sub)))ctx.motion.stop()
     ctx.balance?.cancel()
     if(!validTab(id,ctx.s))return
     if(id!=='Feet'||sub==='Measure')ctx.footLift.cancel()
@@ -634,10 +634,7 @@ const ctx={
     const resume=leaving&&id==='Body'?ctx.resumeDynamic:null
     if(!lab)ctx.resumeDynamic=null
     else if(!leaving)ctx.resumeDynamic=ctx.motion.dynamic&&!ctx.motion.clothing?ctx.motion.time:null
-    if(ctx.tab==='Animation'&&ctx.sub==='Voice'&&id!=='Animation')ctx.motion.stop()
-    if(ctx.motion.dynamic){
-      if(id!==(ctx.motion.clothing?'Clothing':'Body'))ctx.motion.stop()
-    }else if(!lab&&!(ctx.motion.feet&&id==='Feet'&&sub!=='Measure')&&(id!=='Pose'||ctx.tab==='Body'&&ctx.motion.active||leaving))ctx.motion.stop()
+    stopMotionOnTabChange(ctx,id,sub,lab,leaving)
     ctx.dom.showTool()
     if(id!=='Face'&&ctx.tab==='Face'&&ctx.sub==='Features')ctx.teethVisible=true
     ctx.tabs[ctx.tab]=ctx.sub
@@ -656,7 +653,7 @@ const ctx={
     if(!preserve)ctx.focus(ctx.featureCrop()||(id==='Style'&&['Skin','Makeup'].includes(ctx.sub)?'head':cropFor(id)))
   },
   switchSub(id){
-    if(ctx.tab==='Animation'&&['Play','Live Motion'].includes(ctx.sub)&&id!==ctx.sub)ctx.motion.stop()
+    if(ctx.tab==='Animation'&&id!==ctx.sub)stopMotionOnTabChange(ctx,ctx.tab,id,true,true)
     if(id==='Measure')ctx.footLift.cancel()
     ctx.balance?.cancel()
     ctx.dom.preview.toolChanged()

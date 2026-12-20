@@ -12,7 +12,6 @@ If you see **Allow access to Companion**, click **Request access** and choose **
 2. When the status changes to **Companion is running**, choose **Connect**. In the approval window check that the address matches your editor tab before choosing **Allow connection**. Only approve an editor you trust.
 3. Review the file list and terms, then choose **Download**. Companion verifies each package and prepares the character locally. If the transfer stops, choose **Download** again to reuse the verified files.
 
-<p align="center"><a href="images/companion.webp"><img src="images/companion.webp" alt="Companion is running and the editor is waiting for Connect" width="680"></a></p>
 
 | If you see… | Try this |
 | --- | --- |
@@ -66,9 +65,6 @@ Use **Anime face rig** in the viewport settings to switch between the illustrate
 Choose **Hair → Hairstyle → Shadow Blonde · Layered Waves** and preview **Smile** in **Face → Expression**. Open **Face → Precision → Points → Contour**. Select **Upper cheek · L** with **Mirror** on, then drag the point. Hold <kbd>Shift</kbd> to adjust depth. Keep the camera still and switch shading below the viewport.
 
 <p align="center">
-<a href="images/studio.webp"><img src="images/studio.webp" width="32%" alt="Studio view with cheek markers and hair"></a>
-<a href="images/clay.webp"><img src="images/clay.webp" width="32%" alt="Clay view of the same expression and cheek contour"></a>
-<a href="images/wire.webp"><img src="images/wire.webp" width="32%" alt="Wire view showing the mesh around the cheek and smile"></a>
 </p>
 
 **Full** shows the expression with hair and skin. **Clay** makes it easier to judge cheek volume without color. **Wireframe** shows how the mesh bends around the mouth. For broader changes, switch to **Face → Sculpt** and <kbd>Alt</kbd>-click a landmark to pin it while moving its neighbors.
@@ -95,7 +91,7 @@ On a character using the installed character package, open **Hands → Shape →
 
 ## Paint a streak of color
 
-To try the [two-tone tint](images/hair.webp), choose **Shadow Blonde · Layered Waves** in **Hair → Hairstyle → Library**. Open **Edit hairstyle → Edit** and set **Color** to `#115775`. Choose **Strands → Tint** and set **Accent color** to `#D65BF5`. Start with **Radius** at 52 px and **Strength** at 80%. Click a few neighboring locks. Hold <kbd>Alt</kbd> while dragging to turn the head without painting.
+To try the two-tone tint, choose **Shadow Blonde · Layered Waves** in **Hair → Hairstyle → Library**. Open **Edit hairstyle → Edit** and set **Color** to `#115775`. Choose **Strands → Tint** and set **Accent color** to `#D65BF5`. Start with **Radius** at 52 px and **Strength** at 80%. Click a few neighboring locks. Hold <kbd>Alt</kbd> while dragging to turn the head without painting.
 
 To match a photo, work on the fringe separately or keep a style in your projects folder, see [Edit and reuse a hairstyle](hair.md).
 

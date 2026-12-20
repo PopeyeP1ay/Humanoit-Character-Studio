@@ -43,7 +43,7 @@ function openCoffee(){
   submit.disabled=true
   let selected,tab
   dialog.append(div('pg-coffee-body',
-    h('p','pg-coffee-intro','Humanoit is free, and it stays that way. If it made your work easier, a coffee is a lovely way to say so — nothing is unlocked, nothing changes, we just get a nicer morning.'),
+    h('p','pg-coffee-intro','Donations support the operator of this site. Check the recipient on Stripe before paying. No features are unlocked.'),
     options,error,
     div('pg-coffee-secure',icon('Lock'),span('','Payment is handled on Stripe’s own checkout page. Card details never reach Humanoit.'))),
     div('pg-dialog-foot',button('Maybe later',close,'','pg-btn'),submit))

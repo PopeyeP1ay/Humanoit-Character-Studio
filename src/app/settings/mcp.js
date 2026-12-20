@@ -2,7 +2,7 @@ import {web} from '../../platform/host.js'
 import {currentCompanion,ensureCompanion} from '../../platform/companion.js'
 import {attr,button,div,h,icon,info,span,toggle} from '../ui.js'
 
-const skillURL='https://github.com/azakhary/humanoit/blob/dev/mcp/SKILL.md'
+const skillURL='https://github.com/PopeyeP1ay/Humanoit-Character-Studio/blob/main/mcp/SKILL.md'
 
 function skillRow(){
   const hint=attr(info('Share the GitHub guide to MCP tools and reference fitting.'),{'aria-live':'polite'})

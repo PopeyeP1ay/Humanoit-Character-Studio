@@ -17,11 +17,7 @@ Except for the three Soft Porcelain maps, the grant excludes models, data, artwo
 
 Companion includes dependency notices in `mcp/Dependencies.txt`, including the MIT and zlib notices for the pako compressor. Archives that bundle Node.js also include `bin/LICENSE`.
 
-The 22 makeup, lash and bite illustrations in `public/thumbs/features/` are Humanoit artwork generated from text prompts with OpenAI Sunburst 2.6. No third-party images or character assets were used as generation inputs. The 12 eye preset illustrations in the same folder are original procedural artwork. The artwork exclusion above applies to both sets.
-
-The Neutral and Sora 05 cards in `public/thumbs/faces/` are flattened still images rendered from Humanoit presets. The artwork exclusion above applies. The images contain no editable rig, character model or source maps. See the [publisher terms for rendered images](https://www.unrealengine.com/eula/content).
-
-The two Anime cards in `public/thumbs/bodies/anime.webp` and `public/thumbs/faces/anime.webp` are original Humanoit artwork. They combine the standalone procedural Anime head with drawn shapes. No packaged character model, hairstyle archive, reference photograph or project thumbnail is embedded in either image. The artwork exclusion above applies.
+This edition replaces the inherited preview artwork, including Neutral, Sora 05 and Anime portraits, with procedural illustrations. Guide screenshots and the camera demo are excluded. See [preview provenance](ATTRIBUTION.md#preview-provenance). The artwork exclusion above remains in effect.
 
 ## Local inputs
 

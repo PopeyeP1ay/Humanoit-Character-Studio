@@ -1,4 +1,4 @@
-Auto Align uses Google MediaPipe Tasks Vision. The runtime is installed
+Auto Align and Live Motion use Google MediaPipe Tasks Vision. The runtime is installed
 from @mediapipe/tasks-vision with the version in package-lock.json.
 
 MediaPipe source

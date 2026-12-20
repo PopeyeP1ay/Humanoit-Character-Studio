@@ -62,26 +62,6 @@ const resources=new Map([
   ['hair-solver/mesh_to_groom.wasm','74add5e476fb62733bdff0c3e9721c280858439fa4686fb19093a646721764df'],
   ['hair-solver/mesh_to_groom_64.wasm','ea489f48bccc491948b389d21606f03d69b3e46e3dce0e6dfa5b3e1a57b52ad2']
 ])
-// Only these reviewed images belong in the source docs. They are never
-// public/ assets or Companion inputs. A replacement needs a fresh review.
-const guideImages=new Map([
-  ['docs/images/banner.webp','5ebf2fe11dfbc38372884e2fa7ae3d3f6a9d2d4ced8aafbc8df8288c44c06dc4'],
-  ['docs/images/clay.webp','ae28888990e70dba42c6f0f5ce4de3a17c478f91d4b3b5b55daf00c6db5327fc'],
-  ['docs/images/clothing.webp','c102c311b4794317a716e245e7428008eda9f215897282dc7ba73825435038b9'],
-  ['docs/images/companion.webp','c52fced9e60a77b98cbb7a63ac035adeee8a1e23831387bf115f493c1aa31dc1'],
-  ['docs/images/editor.webp','2e10df998ae2ed3523d0430596070f510740b8bf4cf36c99c832962dda1a1cb1'],
-  ['docs/images/eye-motion.webp','540532826f0e869e65d7d4bd9b4311f7e64f52ac965bed011f1812694a00df86'],
-  ['docs/images/face.webp','ef750ca68de3a2f84dec495d2fc5157472c5e0636bc6f5c821c516fb80f0336f'],
-  ['docs/images/hair.webp','02871930c0173e57ce67e8862b5fdd90dd2381673726c8c0e49f878d5f5fe19f'],
-  ['docs/images/hand.webp','d31bfa9143313de78961956f0809f581b206cb19d449fb4ecd8e2d2487171e24'],
-  ['docs/images/iris.webp','610e29e9b0c301a0653a9c32d4c0b79c2d6ec7d2301d0ae995901e55787b0939'],
-  ['docs/images/pattern.webp','b764ef18fe816e86e802b1d94d1e6e13c2dd1563c4853352687f71d0d0046ef8'],
-  ['docs/images/ribbon.webp','f1550ef53553f34b5353fec008f6faae833d766883ab7ea1c1f564994f2c6e60'],
-  ['docs/images/stance.webp','c864916b72239469ea5059149be077cdad26dfb23c13532291300fdc44246465'],
-  ['docs/images/studio.webp','8a3c0831b33d7264b46a799c4e2c6fe0b7316c3e0c3ad6b3f57e09f0b8127fd2'],
-  ['docs/images/tiptoe.webp','a94a809930178f92d728de31d2cad3543c2d19c8e2bacce21a97fb2fd7b6f8aa'],
-  ['docs/images/wire.webp','d1fcea6e24a7706b8e4510e51ea45826b1802e3317c48ccaa09d766ab2d1d46c']
-])
 // The locked meshoptimizer JavaScript embeds WASM in chunks. Match those
 // exact fragments instead of exempting every bundle that contains one.
 const fragments=text=>text.match(/[A-Za-z0-9+/_-]{96,}/g)??[]
@@ -92,7 +72,6 @@ function inspect(name,bytes,asset){
   const hash=sha(bytes)
   if(hashes.has(hash)||dependencies.get(bytes.length)?.has(sha(bytes,'sha1')))
     unsafe.add('Private package content · '+name)
-  if(guideImages.get(name)===hash)return hash
   if(asset&&publicFiles.has(asset)){
     const expected=sourceHashes.get('public/'+asset)??resources.get(asset)
     if(expected&&expected!==hash)unsafe.add('Changed public asset · '+name)

@@ -1,6 +1,15 @@
 import {spawn} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
 
+import {existsSync,readFileSync} from 'node:fs'
+import {isAbsolute} from 'node:path'
+
+if (!process.env.HUMANOIT_HOME && existsSync('humanoit-home.local')) {
+  const home = readFileSync('humanoit-home.local','utf8').trim()
+  if (!isAbsolute(home)) throw Error('Expected an absolute directory in humanoit-home.local')
+  process.env.HUMANOIT_HOME = home
+}
+
 const owned = new Set()
 let stopping = false
 

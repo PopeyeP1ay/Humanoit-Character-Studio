@@ -69,11 +69,10 @@ test('private filenames, unlisted media, generated tables and embedded data bloc
   assert.equal(existsSync(join(root,'output')),false)
 })
 
-test('documentation images require both the reviewed path and its exact bytes',t=>{
+test('documentation images are rejected even at formerly approved paths',t=>{
   const {put,run}=fixture(t)
   const name='docs/images/editor.webp'
-  const image=readFileSync(new URL('../../'+name,import.meta.url))
-  put(name,image)
+  const image=Buffer.from([0,255,0,1,2,3])
   assert.equal(run('--source-only').status,0)
   put('docs/images/unreviewed.webp',image)
   put(name,Buffer.concat([image,Buffer.from('changed')]))

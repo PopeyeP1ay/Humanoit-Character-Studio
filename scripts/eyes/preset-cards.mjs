@@ -97,10 +97,10 @@ function paint([outer,inner,band,contrast,index]){
       ctx.stroke()
     }
   }
-  return canvas.toDataURL('image/webp',.88).split(',')[1]
+  return canvas.toDataURL('image/webp',.94).split(',')[1]
 }
 
-const target='public/thumbs/features'
+const target=(process.env.ART_OUTPUT||'public')+'/thumbs/features'
 await mkdir(target,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
