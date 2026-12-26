@@ -1,3 +1,8 @@
+import {sceneStudio} from './scene-studio/panel.js'
+import {readTake,writeTake,trimTake} from './mocap/take.js'
+import {videoClip} from './mocap/clip.js'
+import {createMocapWorkspace} from './mocap/workspace.js'
+import './mocap/workspace.css'
 import {headChannels} from './live-head.js'
 import {createRetargeter} from '../motion/retarget.js'
 import {displayFootFrame} from '../motion/foot-material.js'
@@ -15,7 +20,7 @@ import {sequenceControls,wantsSequences,motionWorkflow} from './sequence-panel.j
 import {readMotion} from '../motion/external.js'
 import {bakeMotion,solveContacts} from '../dynamics/bake.js'
 import {openBake} from '../dynamics/cache.js'
-import {download,slug,readFile,row,div,span,tool,button,select,choose,toggle,attr,pressed,h,info,clamp,icon} from './ui.js'
+import {download,slug,row,div,span,tool,button,select,choose,toggle,attr,pressed,h,info,clamp,icon} from './ui.js'
 import {voiceLibrary} from './voice-panel.js'
 import {voiceFps} from '../motion/voice.js'
 import {playEnvironment} from './play-environment.js'
@@ -97,7 +102,8 @@ export function motionPlayback(ctx){
     clips.Dance={label:'Dance',length:41.43333,fps:30,frames:1244,planted:true}
   }
   const label=id=>clips[id].label||labelOfClip(id)
-  let serial=0,analysis,paintStrip=()=>{}
+  const studio=sceneStudio(ctx)
+  let mocap,serial=0,analysis,paintStrip=()=>{}
   function tag(){
     return JSON.stringify([selected,ready?.planted,ctx.dynamics.settings(),ctx.dynamics.tools()])
   }
@@ -309,6 +315,8 @@ export function motionPlayback(ctx){
     sync()
   }
   function stop(redraw=true,cancel=false){
+    studio.detach()
+    mocap?.dispose();mocap=null
     pause()
     ++task
     const restoreHead=selected==='Voice'&&ctx.crop==='head'&&!!takePlayer
@@ -382,7 +390,7 @@ export function motionPlayback(ctx){
     if(id==='Voice'){
       if(!same)beforeVoice=selected
     }
-    else if(id===paired||id==='Sitting'&&!same)mode='both'
+    else if(clips[id]?.face&&clips[id].external||id===paired||id==='Sitting'&&!same)mode='both'
     else if(!builtins[id]&&id!=='Sitting')mode='body'
     else if(!builtins[selected]&&!same)mode='both'
     if(!same){clearPreview();selected=id;time=0;ready=null;player=null}
@@ -499,18 +507,40 @@ export function motionPlayback(ctx){
       else if(!suspended&&forceStill&&!ctx.footLift?.active)ctx.dynamics.enter()
     }
   }
-  async function addFile(){
-    const file=await readFile('.glb,.fbx,.uhmotion')
-    if(!file)return
+  function importControls(){
+    const picker=h('input')
+    picker.type='file';picker.multiple=true;picker.accept='.glb,.gltf,.fbx,.bvh,.uhmotion,.uhtake'
+    const area=div('pad',button('Import animations',()=>picker.click(),'FileUp','secondary fill'),
+      info('Drop self-contained GLB, glTF, FBX, BVH, UHMotion or UHTake files here. Clips stay in this session.'))
+    picker.onchange=()=>addFiles(Array.from(picker.files))
+    area.ondragover=e=>{e.preventDefault();e.stopPropagation()}
+    area.ondrop=e=>{e.preventDefault();e.stopPropagation();addFiles(Array.from(e.dataTransfer.files))}
+    return area
+  }
+  async function addFiles(files){
+    if(!files.length)return
     pause()
-    try{
-      const bytes=await file.arrayBuffer()
-      const item=/\.uhmotion$/i.test(file.name)?{...openBake(new Uint8Array(bytes),ctx.model,ctx.runtime.root),baked:true,bytes:new Uint8Array(bytes)}:await readMotion(bytes,file.name)
-      const id='Local'+(++serial)
-      clips[id]={...item,label:file.name}
+    const project=ctx.s,errors=[]
+    let first
+    for(const file of files){
+      try{
+        if(!/\.(glb|gltf|fbx|bvh|uhmotion|uhtake)$/i.test(file.name))throw Error('Unsupported file type.')
+        const bytes=await file.arrayBuffer()
+        if(ctx.s!==project)return
+        const items=/\.uhtake$/i.test(file.name)?[videoClip(readTake(bytes))]:/\.uhmotion$/i.test(file.name)?[{...openBake(new Uint8Array(bytes),ctx.model,ctx.runtime.root),baked:true,bytes:new Uint8Array(bytes)}]:await readMotion(bytes,file.name,true)
+        if(ctx.s!==project)return
+        for(const item of items){
+          const id='Local'+(++serial)
+          first??=id
+          clips[id]={...item,label:file.name+(items.length>1?' · '+item.clipName:'')}
+        }
+      }catch(e){errors.push(file.name+' · '+e.message)}
+    }
+    if(first&&ctx.tab==='Animation'&&ctx.sub==='Library'){
       ctx.panel(true)
-      await start(id,1,0)
-    }catch(e){ctx.error(e)}
+      try{await start(first,1,0)}catch(e){errors.push(e.message)}
+    }
+    if(errors.length)ctx.error(Error(errors.join('\n')))
   }
   function contacts(){
     const area=div('pad stack dyn-tools',h('h3','','Contact timeline'))
@@ -700,6 +730,10 @@ export function motionPlayback(ctx){
       area.append(div('pad stack',box,regionStatus,fields))
     }
     const capturePanel=live&&faceCapture.panel({allowed:canCapture,changed:refreshLive,
+      saveTake:take=>{
+        clips['Local'+(++serial)]={...videoClip(take),label:'Live take '+serial}
+        ctx.notify('Live take '+serial+' added to Animation → Library for this session.')
+      },
       bodyAvailable:()=>testMotion==='face',
       names:ctx.runtime.root?.head?.rawControls??[],
       prepare:async()=>{
@@ -739,6 +773,22 @@ export function motionPlayback(ctx){
     return area
   }
   function panel(){
+    if(ctx.tab==='Animation'&&['Scene Studio','MoCap'].includes(ctx.sub))syncPanel=paintStrip=()=>{}
+    if(ctx.tab==='Animation'&&ctx.sub==='Scene Studio'){
+      if(enabled||loading||liveTest)stop(false)
+      return studio.panel()
+    }
+    if(ctx.tab==='Animation'&&ctx.sub==='MoCap'){
+      if(liveTest||enabled||loading)stop(false)
+      if(!mocap||mocap.disposed)mocap=createMocapWorkspace({apply(take){
+        const id='Local'+(++serial)
+        clips[id]={...videoClip(take),label:'Video take '+serial}
+        ctx.switchTab('Animation',true,'Library')
+        start(id,1,0).catch(e=>ctx.error(e))
+      }})
+      return mocap.root
+    }
+
     if(previewPage())return playPanel()
     if(liveTest)stop()
     const area=div('param-body motion-panel')
@@ -836,8 +886,34 @@ export function motionPlayback(ctx){
       else{
         area.append(div('pad stack',ctx.dynamics.compare()))
         if(ctx.sub==='Contacts')area.append(contacts())
-        else area.append(div('pad',button('Import GLB, FBX or bake',addFile,'FileUp','secondary fill')))
+        else area.append(importControls())
       }
+    }
+    const takeTools=div('pad stack')
+    if(library&&ctx.sub==='Library')area.append(takeTools)
+    let takeSource
+    function showRecordingTools(item){
+      if(takeSource===item)return
+      takeSource=item
+      const take=item.take
+      takeTools.replaceChildren()
+      takeTools.hidden=!take
+      if(!take)return
+      const frame=(value)=>attr(h('input'),{type:'number',min:1,max:take.frames.length,value})
+      const from=frame(1),to=frame(take.frames.length)
+      takeTools.append(info('Motion recording · '+take.fps+' fps · '+take.frames.length+' frames. Tracking data is private.'),
+        row('First frame',from),row('Last frame',to),
+        button('Trim to new clip',async()=>{
+          try{
+            const id='Local'+(++serial)
+            clips[id]={...videoClip(trimTake(take,+from.value-1,+to.value)),label:'Trim '+serial}
+            ctx.panel(true);await start(id,1,0)
+          }catch(e){ctx.error(e)}
+        },'Scissors','secondary fill'),
+        button('Save recording (.uhtake)',async()=>{
+          try{await download(writeTake(take),slug(item.label)+'.uhtake','application/json',{covered:true})}
+          catch(e){ctx.error(e)}
+        },'Save','secondary fill'))
     }
     let footsieSeconds
     const captures=Object.keys(clips).filter(k=>!builtins[k]&&!clips[k].footTest&&(library||clips[k].seated||clips[k].footsie))
@@ -863,6 +939,7 @@ export function motionPlayback(ctx){
     if(!library||ctx.sub==='Library')area.append(div('pad',info('Preview only. Keep a frame to save the pose with the project. Space plays or pauses. Esc restores your pose.')))
     syncPanel=()=>{
       const item=clips[selected],isPose=selected.endsWith('Pose')
+      showRecordingTools(item)
       const running=!!direction&&enabled
       seatedTools.hidden=!item.seated
       feetFocus.hidden=!item.footsie

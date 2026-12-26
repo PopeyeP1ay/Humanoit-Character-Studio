@@ -11,6 +11,12 @@ import {h,div,span,row,select,toggle,button,info} from './ui.js'
 
 export function playFaceCapture(){
   let model,stream,serial=0,active=false,busy=false,due=0,lastVideo=-1,lastGood=0,scores={},latest={},neutral={},device='',status='Camera off',rate=60,gain=1,smoothing=.22,swap=false,preview=true
+  let recording,resolution=640
+  function finishTake(){
+    const take=recording
+    recording=null
+    if(take?.frames.length>1)take.save({frames:take.frames,length:take.frames.length/30,fps:30,body:take.body,face:true,head:true})
+  }
   const head=headTracker(),tongue={}
   const body={enabled:false,time:-Infinity,points:null,swap:false}
   let poseModel,poseBusy=false,poseDue=0,poseFrame=-1
@@ -20,6 +26,7 @@ export function playFaceCapture(){
   video.style.cssText='width:100%;max-height:160px;object-fit:contain;transform:scaleX(-1);background:#111;border-radius:6px'
   const stopTracks=s=>s?.getTracks().forEach(t=>t.stop())
   function stop(message='Camera off'){
+    finishTake()
     head.reset();previous=0
     poseModel?.close();poseModel=null;poseBusy=false;poseDue=0;poseFrame=-1
     body.points=null;body.time=-Infinity
@@ -42,7 +49,7 @@ export function playFaceCapture(){
         if(token!==serial||!allowed())return
       }
       status='Waiting for camera permission…'
-      pendingStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:60,max:60},...(device?{deviceId:{exact:device}}:{})}})
+      pendingStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:resolution},height:{ideal:resolution===640?480:resolution*9/16},frameRate:{ideal:60,max:60},...(device?{deviceId:{exact:device}}:{})}})
       if(token!==serial||!allowed())return
       poseModel=pendingPose;pendingPose=null
       model=pendingModel;pendingModel=null;stream=pendingStream;pendingStream=null;video.srcObject=stream
@@ -136,6 +143,16 @@ export function playFaceCapture(){
       }catch(error){stop('Tracking stopped: '+error.message)}
     }
     head.advance(now,elapsed,smoothing,headEnabled)
+    if(recording&&active){
+      const frame=Math.min(3599,Math.floor((now-recording.start)*.03))
+      if(frame>=recording.frames.length){
+        const sample={scores:{...scores},neutral:{...neutral},gain,swap,head:head.pose.toArray(),
+          points:body.enabled&&now-body.time<350?body.points:null}
+        while(recording.frames.length<=frame)recording.frames.push(recording.frames.at(-1)??sample)
+        recording.frames[frame]=sample
+      }
+      if(frame>=3599)finishTake()
+    }
   }
   function bind(rig,base){
     const mapping=facialMapping(rig.head?.rawControls??[])
@@ -145,7 +162,7 @@ export function playFaceCapture(){
       return applyTongue(mapping.apply(raw,reference,active?scores:{},neutral,gain,swap))
     }
   }
-  function panel({allowed,changed,prepare,available,names,bodyAvailable}){
+  function panel({allowed,changed,prepare,available,names,bodyAvailable,saveTake}){
     const area=div('pad stack',h('h3','','Live Motion')),state=span('hint live-motion-status'),devices=h('select'),refreshDevices=button('Refresh cameras',async()=>{
       try{const list=await navigator.mediaDevices.enumerateDevices();devices.replaceChildren(new Option('System default',''));let i=0;for(const d of list)if(d.kind==='videoinput'&&d.deviceId)devices.add(new Option(d.label||'Camera '+(++i),d.deviceId));devices.value=device;if(devices.selectedIndex<0){device='';devices.value=''}}catch(e){status='Cannot list cameras: '+e.message;refresh()}
     },'','secondary fill')
@@ -159,9 +176,15 @@ export function playFaceCapture(){
     if(!bodyAvailable()&&!active)body.enabled=false
     const pose=toggle('Track body with pose model',body.enabled,on=>{body.enabled=on})
     const poseStatus=span('hint')
-    area.append(row('Camera',devices),refreshDevices,pose,poseStatus,div('split',begin,end),state,video,div('split',calibrate,reset),row('Tracking cap',select('Face tracking rate',[[5,'5 Hz'],[10,'10 Hz'],[15,'15 Hz'],[20,'20 Hz'],[30,'30 Hz'],[60,'60 Hz']],rate,v=>{rate=+v;due=0})),toggle('Track head and neck',headEnabled,v=>{headEnabled=v;head.reset()}),
+    const size=select('Camera width',[['640','640 × 480'],['1280','1280 × 720'],['1920','1920 × 1080']],String(resolution),v=>{resolution=+v})
+    const record=button('Record motion',()=>{
+      if(recording)finishTake()
+      else if(active&&saveTake)recording={start:performance.now(),body:body.enabled,frames:[],save:saveTake}
+      refresh()
+    },'','secondary fill')
+    area.append(row('Camera',devices),row('Preferred size',size),refreshDevices,pose,poseStatus,div('split',begin,end),state,record,video,div('split',calibrate,reset),row('Tracking cap',select('Face tracking rate',[[5,'5 Hz'],[10,'10 Hz'],[15,'15 Hz'],[20,'20 Hz'],[30,'30 Hz'],[60,'60 Hz']],rate,v=>{rate=+v;due=0})),toggle('Track head and neck',headEnabled,v=>{headEnabled=v;head.reset()}),
       slider('Head strength',Math.round(headGain*100),0,175,5,v=>headGain=v/100),
-      slider('Expression strength',Math.round(gain*100),25,175,5,v=>gain=v/100),slider('Smoothing',Math.round(smoothing*100),0,100,5,v=>smoothing=v/100),toggle('Swap left / right',swap,v=>{swap=v;body.swap=v}),toggle('Show camera preview',preview,v=>{preview=v;refresh()}),info('Use a rigged Creator face and the face package. Look straight ahead and calibrate. Turn, nod or tilt your head. Processing stays in this browser. No audio or recording. Leaving Live Motion releases the camera.'))
+      slider('Expression strength',Math.round(gain*100),25,175,5,v=>gain=v/100),slider('Smoothing',Math.round(smoothing*100),0,100,5,v=>smoothing=v/100),toggle('Swap left / right',swap,v=>{swap=v;body.swap=v}),toggle('Show camera preview',preview,v=>{preview=v;refresh()}),info('Use a rigged Creator face and the face package. Look straight ahead and calibrate. Turn, nod or tilt your head. Processing stays in this browser. Record motion saves up to two minutes of tracking data in the session Library. No camera video or audio is saved. Leaving Live Motion releases the camera.'))
     const manual=h('details')
     manual.append(h('summary','','Tongue · manual controls'),info('Start the camera and open your jaw. The face model does not report tongue movement.'))
     const fields=[]
@@ -183,6 +206,10 @@ export function playFaceCapture(){
       if(poseStatus.textContent!==poseText)poseStatus.textContent=poseText
       const message=available()?status:'Live Motion needs a ready Creator face.'
       if(state.textContent!==message)state.textContent=message
+      size.disabled=active||busy
+      record.disabled=!active||!saveTake
+      const caption=recording?'Stop recording · '+(recording.frames.length/30).toFixed(1)+' s':'Record motion'
+      if(record.textContent!==caption)record.textContent=caption
       begin.disabled=!available()||active||busy;end.disabled=!active&&!busy;devices.disabled=active||busy;calibrate.disabled=!active||!lastGood||performance.now()-lastGood>400;reset.disabled=!active;video.hidden=!active||!preview}
     refresh();return {area,refresh}
   }

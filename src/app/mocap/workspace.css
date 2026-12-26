@@ -1,0 +1,71 @@
+﻿.mocap-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  color: inherit;
+  font: inherit;
+  overflow: auto;
+}
+
+.mocap-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.mocap-header p {
+  margin: 5px 0;
+  opacity: .65;
+}
+
+.mocap-status {
+  padding: 10px;
+  border: 1px solid #7560ae;
+  border-radius: 6px;
+  background: rgba(117, 96, 174, .12);
+  overflow-wrap: anywhere;
+}
+
+.mocap-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mocap-workspace video {
+  width: 100%;
+  max-height: 360px;
+  background: #08090c;
+  border-radius: 8px;
+}
+
+.mocap-workspace select,
+.mocap-workspace button,
+.mocap-workspace input[type="file"] {
+  font: inherit;
+  color: inherit;
+  padding: 9px;
+  border: 1px solid #626575;
+  border-radius: 5px;
+  background: #252832;
+}
+
+.mocap-workspace button {
+  cursor: pointer;
+}
+
+.mocap-workspace button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.mocap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mocap-workspace footer {
+  font-size: 11px;
+  opacity: .65;
+}

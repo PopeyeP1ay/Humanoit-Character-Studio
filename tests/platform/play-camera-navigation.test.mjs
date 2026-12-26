@@ -48,15 +48,21 @@ for(const pending of [false,true]){
     }
     const capture=playFaceCapture()
     const ctx={tab:'Animation',sub:'Live Motion',motion:{stop:()=>capture.stop()}}
-    capture.panel({allowed:()=>ctx.tab==='Animation',available:()=>true,bodyAvailable:()=>true,names:[],changed(){}})
+    let take
+    capture.panel({saveTake:t=>{take=t},allowed:()=>ctx.tab==='Animation',available:()=>true,bodyAvailable:()=>true,names:[],changed(){}})
     const started=buttons.get('Start camera')()
     await requested.promise
     if(!pending){
       permission.resolve(stream)
       await started
       for(const track of tracks)assert.equal(track.stop.mock.callCount(),0)
+      buttons.get('Record motion')()
+      const now=performance.now()
+      capture.update(now+20)
+      capture.update(now+87)
     }
     stopMotionOnTabChange(ctx,'Dynamics','Load',true,true)
+    if(!pending){assert.ok(take.frames.length>=3);assert.equal(take.frames[0].head.length,4)}
     ctx.tab='Dynamics'
     permission.resolve(stream)
     await started

@@ -4,7 +4,8 @@ import {min,max,abs,clamp,mix,vec,draw,weights,release} from './core.js'
 
 // GLB byte imports are self-contained. In particular an embedded asset cannot
 // trigger a second file request through an image or a buffer URI.
-export async function readLocalGLB(input){
+export async function readLocalGLB(input){return (await readLocalGLBAsset(input)).scene}
+export async function readLocalGLBAsset(input){
   if(typeof input?.arrayBuffer==='function')input=await input.arrayBuffer()
   if(ArrayBuffer.isView(input))input=new Uint8Array(input.buffer,input.byteOffset,input.byteLength).slice().buffer
   if(!(input instanceof ArrayBuffer)||input.byteLength<20)throw Error('Select a binary .glb garment.')
@@ -23,7 +24,7 @@ export async function readLocalGLB(input){
   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
   const product=await new GLTFLoader(manager).parseAsync(input,'')
   product.scene.updateMatrixWorld(true)
-  return product.scene
+  return product
 }
 
 // Compact median-split BVH. It is needed only while a garment is being fitted.

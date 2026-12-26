@@ -210,3 +210,7 @@ leg-widths.json
 /docs/images/
 /docs/media/
 humanoit-home.local
+
+# Personal scene archives and motion recordings
+*.uhscene
+*.uhtake

@@ -715,6 +715,16 @@ const ctx={
       await convertFixed(ctx)
     })
   },
+  newStudioBody(kind){
+    if(ctx.loading||ctx.s.engine!=='epic'||!['male','female'].includes(kind))return
+    return ctx.task('Creating editable body…',async()=>{
+      const state=project('neutral')
+      // Creator's native semantic fitter changes the mesh and joint layout.
+      state.name=kind==='male'?'Male study 01':'Female study 01'
+      state.targets={28:kind==='male'?-1.71:1.71}
+      if(await ctx.replace(state,{newProject:true,tab:'Body',sub:'Params'}))ctx.drawer(null)
+    })
+  },
   resetParametricBody(){
     return ctx.task('Restoring Creator body…',async()=>{
       const state=ctx.snapshot(),neutral=project('neutral')

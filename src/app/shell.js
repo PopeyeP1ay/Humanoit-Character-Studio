@@ -34,7 +34,7 @@ export function pages(ctx){
     Hands:['Shape','Pose','Measure'],Feet:['Shape','Pose','Measure'],
     Style:epic?['Skin','Makeup','Materials','Textures','Scene']:['Skin','Scene'],
     Clothing:epic?['Outfit','Library']:['Outfit'],
-    Dynamics:['Load','Ring','Probe','Material'],Animation:['Play','Live Motion','Library','Voice','Contacts','Bake'],
+    Dynamics:['Load','Ring','Probe','Material'],Animation:['Play','Live Motion','MoCap','Scene Studio','Library','Voice','Contacts','Bake'],
     Pose:epic?['Preview','Posture','Motion','Skeleton','Rigging']:['Preview','Skeleton']
   }
 }
@@ -82,8 +82,12 @@ export function shell(ctx){
     if(ctx.loading||ctx.s.engine!=='epic')return
     ctx.switchTab('Animation',true,'Live Motion')
   },'Camera','secondary live-motion-shortcut','Open Live Motion for face and head tracking')
+  const mocapStudio=button('MoCap',()=>{
+    if(ctx.loading||ctx.s.engine!=='epic')return
+    ctx.switchTab('Animation',true,'MoCap')
+  },'Video','secondary mocap-shortcut','Open RGB Motion Capture')
   const graphics=button('Graphics',()=>inspector.select(viewportProperties(ctx),{reveal:true}),'Monitor','secondary pro-graphics-shortcut')
-  projects.root.append(div('main-actions',layoutButton,referenceStudio,hairStudio,physicsStudio,playStudio,liveStudio,graphics,undo,redo,span('vline'),save,help,exp,coffeeButton()))
+  projects.root.append(div('main-actions',layoutButton,referenceStudio,hairStudio,physicsStudio,playStudio,liveStudio,mocapStudio,graphics,undo,redo,span('vline'),save,help,exp,coffeeButton()))
   header.replaceChildren(projects.root,ribbon)
   const host=div('canvas-host');host.id='view'
   const drawer=tool('PanelLeft','Toggle character editor',()=>ctx.drawer('gallery'),'puck')

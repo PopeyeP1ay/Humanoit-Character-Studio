@@ -21,10 +21,12 @@ export function advancedCharacter(ctx){
   }
   const link=(label,tab,sub,ico='SlidersHorizontal')=>button(label,()=>ctx.switchTab(tab,false,sub),ico,'secondary fill')
   root.append(info('Advanced Character Studio · Apply relative body shapes and skin finishes. Save a project before large edits; Undo restores the previous state.'))
-  root.append(section(ctx,'Male base mesh & custom character',[
-    info('The update includes Male-Starter.obj, an original, unrigged adult male mannequin. Extract the update and choose the file from its Assets folder. Use it as a reference for the existing custom mesh fitter or edit it in Blender.'),
-    button('Fit male base / custom OBJ or GLB',()=>{stop();ctx.customMesh()},'FolderOpen','primary fill'),
-    note('Fitting transfers shape to the installed Creator topology. It does not install a native male rig, facial topology or male-specific materials. Review the fit before committing.')
+  if(ctx.s.engine==='epic')root.append(section(ctx,'New character · Creator body',[
+    info('Start a new project using the native body solver. Both studies share Creator topology and the default face.'),
+    button('Male study',()=>ctx.newStudioBody('male'),'UserRound','secondary fill'),
+    button('Female study',()=>ctx.newStudioBody('female'),'UserRound','secondary fill'),
+    button('Fit a custom OBJ or GLB to this project',()=>{stop();ctx.customMesh()},'FolderOpen','secondary fill'),
+    note('Experimental body shapes. A custom fit transfers shape, not a separate skeleton or skin. Open saved characters from the project menu.')
   ],true))
   if(editable){
     const rows=proportions.filter(c=>bodyKeys.includes(c.id)).map(c=>{

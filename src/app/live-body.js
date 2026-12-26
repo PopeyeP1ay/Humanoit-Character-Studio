@@ -61,7 +61,8 @@ export function bodyChannels(rig,model,state){
         const angle=change.angleTo(identity)
         if(angle>limit)change.slerp(identity,1-limit/angle)
       }
-      delta.slerp(change,1-Math.exp(-dt*(valid?18:8)))
+      if(state.absolute)delta.copy(change)
+      else delta.slerp(change,1-Math.exp(-dt*(valid?18:8)))
       combined.multiplyQuaternions(inherited,delta)
       const k=i*9+3
       q.setFromEuler(euler.set(out[k],out[k+1],out[k+2]))

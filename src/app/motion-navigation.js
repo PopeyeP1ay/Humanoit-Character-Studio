@@ -1,6 +1,6 @@
 export function stopMotionOnTabChange(ctx,id,sub,lab,leaving){
   // Dynamics preserves some playback, but Play must release its camera.
-  if(ctx.tab==='Animation'&&['Play','Live Motion','Voice'].includes(ctx.sub)&&
+  if(ctx.tab==='Animation'&&['Play','Live Motion','Voice','MoCap','Scene Studio'].includes(ctx.sub)&&
     (id!=='Animation'||(sub&&sub!==ctx.sub)))return ctx.motion.stop()
   if(ctx.motion.dynamic){
     if(id!==(ctx.motion.clothing?'Clothing':'Body'))ctx.motion.stop()
