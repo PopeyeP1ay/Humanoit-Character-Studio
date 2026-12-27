@@ -61,13 +61,14 @@ export function fittedOutfit(ctx,records,make=createLayer){
   // and pose, then return the validated snapshot to both Dynamic and Save.
   function snapshots(frame){
     const result=new Map()
-    for(const [id,{instance}] of records){
+    for(const [id,{instance,item}] of records){
       if(instance.rest){
         const fit={id,...instance.rest.snapshot()}
         // Live Dynamic playback reuses the editor's fitted garments. Their
         // current rotations belong to the playhead. Validate saved drapes
         // against the author's pose for the entire job, including handoff.
-        if(ctx.motion?.dynamic&&frame?.rotations)fit.pose=frame.rotations.slice()
+        // Sewn garments are always fitted in their own sewing stance.
+        if(ctx.motion?.dynamic&&frame?.rotations&&!item?.pattern?.tailor)fit.pose=frame.rotations.slice()
         result.set(id,fit)
       }
     }

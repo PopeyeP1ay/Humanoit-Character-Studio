@@ -48,7 +48,7 @@ test('GLB cast shares geometry and keeps animation, materials and scene files in
   assert.equal(next.assets.length,1);assert.equal(next.items.length,2)
   assert.equal(mesh(next.items[0]).position.y,.5)
   next.remove(next.items[0]);assert.equal(next.assets.length,1)
-  next.dispose();s.dispose();assert.equal(s.root.children.length,0)
+  next.dispose();s.dispose();assert.deepEqual(s.root.children,[s.lead.group])
 })
 test('video samples can be scrubbed independently',()=>{
   const clip=videoClip({fps:2,length:1,face:true,body:false,frames:[{scores:{jawOpen:.7}},{scores:{jawOpen:0}}]})

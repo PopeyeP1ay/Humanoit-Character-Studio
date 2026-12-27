@@ -1,3 +1,4 @@
+import {edition} from './nixie/brand.js'
 import pkg from '../../package.json' with {type:'json'}
 import {attr,div,h,span,tool,toggle} from './ui.js'
 import {usagePreference,setUsagePreference} from '../platform/web/usage.js'
@@ -12,7 +13,7 @@ export function showAbout(){
   dialog.append(
     div('modal-top',h('h2','','About Humanoit'),tool('X','Close dialog',close)),
     div('modal-main',
-      div('about-brand',logo,div('',h('strong','','Humanoit'),span('','2.9 · Based on Humanoit '+pkg.version))),
+      div('about-brand',logo,div('',h('strong','','Humanoit'),span('',edition+' · Based on Humanoit '+pkg.version))),
       h('p','','Create and animate 3D characters in your browser. Shape faces and bodies, style hair and clothing, and preview motion in one workspace.'),
       h('p','','Independent local Humanoit modification; not affiliated with Reallusion.'),
       div('about-technology',credits)))

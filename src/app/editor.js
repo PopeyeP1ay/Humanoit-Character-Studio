@@ -22,6 +22,8 @@ import {eyePlayback} from '../app/eye-playback.js'
 import {dynamics,isLab} from './dynamics.js'
 import {footLift} from './foot-lift.js'
 import {motionPlayback} from './motion.js'
+import {sceneController} from './scene-studio/controller.js'
+import {defaultSub} from './workspaces.js'
 import './editor.css'
 import {createStage} from '../studio/stage.js'
 import {cameraTools} from '../studio/view.js'
@@ -49,7 +51,7 @@ const requestedFile=query.get('project')
 const params=requestedFile?new URLSearchParams([...query].filter(([key])=>['tab','tool','motion','precision'].includes(key))):query
 // Reload linked presets in this tab until Save or Open.
 const preview=!requestedFile&&history.state?.presetPreview
-const validTab=(tab,s)=>['Body','Style','Clothing','Pose'].includes(tab)||s.engine==='epic'&&['Face','Eyes','Hair','Hands','Feet','Dynamics','Animation'].includes(tab)
+const validTab=(tab,s)=>['Body','Style','Clothing','Pose','Export'].includes(tab)||s.engine==='epic'&&['Face','Eyes','Hair','Hands','Feet','Dynamics','Animation','Scene'].includes(tab)
 const cropFor=tab=>({Face:'head',Eyes:'eyes',Hair:'head',Hands:'hands',Feet:'feet'})[tab]||'full'
 const ctx={
   measurements:measurementPreview(),
@@ -76,7 +78,11 @@ const ctx={
   hoverTape(id){ctx.guides.hover(id)},
   snapshot(includeView=false){
     const s=clone(ctx.s)
-    if(includeView&&ctx.view&&!ctx.comparing)s.viewpoint=ctx.view.save(ctx.crop,ctx.crop==='eyes'?ctx.eyeSelection||'both':ctx.side)
+    if(includeView&&ctx.view&&!ctx.comparing){
+      const view=ctx.view.save(ctx.crop,ctx.crop==='eyes'?ctx.eyeSelection||'both':ctx.side)
+      // Projects store the camera relative to their own character.
+      s.viewpoint=ctx.cast.world?ctx.cast.carryView(false,view):view
+    }
     if(s.engine==='epic'&&ctx.model?.raw&&Object.keys(s.targets).length)s.solved=Array.from(ctx.model.raw)
     return s
   },
@@ -301,6 +307,7 @@ const ctx={
     if(changeEngine){
       ctx.joint=ctx.boneEnd=null
       ctx.eyes.set('off')
+      ctx.cast.detach()
       ctx.view?.dispose();ctx.guides?.dispose();ctx.stage?.dispose()
       ctx.stage=await createStage(ctx.dom.host,ctx.runtime.root,{panOnDrag:true})
       ctx.dom.diagnostics.attach()
@@ -308,6 +315,7 @@ const ctx={
       ctx.view=cameraTools(ctx.stage,ctx.dom.host)
       ctx.guides=overlay(ctx,ctx.dom.host)
       ctx.stage.onRender.add(()=>{ctx.guides.paint();ctx.updateView()})
+      ctx.cast.attach(ctx.stage)
     }else if(ctx.comparing)ctx.stage.clearComparison()
     ctx.comparing=false
     ctx.view.stop()
@@ -320,7 +328,8 @@ const ctx={
     if(fresh)ctx.origin.fresh=true
     ctx.tab=validTab(tab||ctx.tab,state)?tab||ctx.tab:'Body'
     const list=pages(ctx)[ctx.tab]
-    ctx.sub=list.includes(sub)?sub:list.includes(ctx.sub)?ctx.sub:list[0]
+    ctx.sub=list.includes(sub)?sub:list.includes(ctx.sub)?ctx.sub:defaultSub(ctx.tab,null,list)
+    ctx.cast.sync()
     if(ctx.tab==='Face'&&['Sculpt','Transform','Blend'].includes(ctx.sub))await Promise.all([ctx.body.head.enableCreator(),ctx.body.head.enablePicking()])
     if(ctx.s.engine!=='epic'&&ctx.collection!=='saved')ctx.collection='studio'
     if(!keep&&!restore&&!id){
@@ -339,7 +348,7 @@ const ctx={
     if(isLab(ctx.tab))ctx.dynamics.enter()
     ctx.dom.tabsUI();ctx.dom.library();ctx.panel(keep||restore);ctx.repaint()
     if(viewpoint){
-      ctx.view.restore(viewpoint);ctx.updateView()
+      ctx.view.restore(ctx.cast.world?ctx.cast.carryView(true,viewpoint):viewpoint);ctx.updateView()
     }else if(fit||changeEngine){
       ctx.crop=ctx.featureCrop()|| (ctx.tab==='Style'&&ctx.sub==='Makeup'?'head':cropFor(ctx.tab))
       if(ctx.crop!=='full')ctx.focus(ctx.crop,false)
@@ -369,7 +378,11 @@ const ctx={
   },
   travel(dir){
     const from=dir<0?ctx.undo:ctx.redo,to=dir<0?ctx.redo:ctx.undo
-    if(!from.length||ctx.loading)return
+    if(!from.length||ctx.loading||ctx.cast.dragging)return
+    if(from.at(-1).cast){
+      to.push(ctx.cast.applyStep(from.pop()))
+      return ctx.repaint()
+    }
     return ctx.task(dir<0?'Undoing…':'Redoing…',async()=>{
       const next=from.at(-1)
       if(!ctx.clothing.confirmReplace(next.s.wardrobe))return
@@ -394,12 +407,13 @@ const ctx={
     if(saved)return ctx.files.open({id,name:saved.state.name})
     if(isRigged(ctx.s))return ctx.notify(lockMessage)
     return ctx.task('Opening '+labelOf(id)+'…',async()=>{
-      const s=await openPreset(id,ctx.s.engine,ctx.library,{previous:ctx.s,onWarning:message=>ctx.notify(message,true)})
+      const s=await openPreset(id,ctx.s.engine,ctx.library,{previous:ctx.s,shown:ctx.model,onWarning:message=>ctx.notify(message,true)})
       if(hasClothing(ctx.s))s.look.clothing=ctx.s.look.clothing
       // Keep the editor's range options without revealing the preset's fit tapes.
       s.ranges={...ctx.s.ranges,showMeasurements:s.ranges.showMeasurements&&ctx.s.ranges.showMeasurements}
       if(ctx.s.camera)s.camera=clone(ctx.s.camera)
       if(!await ctx.replace(s,{newProject:true}))return false
+      ctx.cast.presetMotion(id)
       ctx.drawer(null)
       return true
     })
@@ -517,7 +531,12 @@ const ctx={
       await ctx.replace(s,{fit:false,keep:true})
     })
   },
-  capture(){return ctx.task('Capturing…',async()=>download(await capture(ctx),slug(ctx.s.name)+'.png','image/png',{covered:false}))},
+  capture(){return ctx.task('Capturing…',async()=>{
+    ctx.stage.withScene=true
+    let image
+    try{image=await capture(ctx)}finally{ctx.stage.withScene=false}
+    return download(image,slug(ctx.s.name)+'.png','image/png',{covered:false})
+  })},
   compare(id){
     if(id&&ctx.dom.references.active)ctx.dom.references.close()
     return ctx.task(id?'Opening comparison…':'Closing comparison…',async()=>{
@@ -592,7 +611,7 @@ const ctx={
     if(ctx.dom.references.active){
       ctx.dom.references.frameRegion(id,side)
       animated=false
-    }
+    }else if(ctx.cast.world&&id==='full')return ctx.cast.frame()
     if(id==='full'&&ctx.comparing){ctx.view.stop();ctx.stage.frame()}
     else ctx.view.focus(id,['head','eyes','mouth','full','far','handPair'].includes(id)?'front':id==='feet'||id==='hands'?(['Hands','Feet'].includes(ctx.tab)?'surface':'threeQuarter'):null,animated,side)
     ctx.updateView()
@@ -626,14 +645,19 @@ const ctx={
     }
   },
   switchTab(id,preserve=false,sub){
+    // Links from before the shared scene.
+    if(id==='Animation'&&sub==='Scene Studio'){id='Scene';sub='Objects'}
     ctx.balance?.cancel()
     if(!validTab(id,ctx.s))return
     if(id!=='Feet'||sub==='Measure')ctx.footLift.cancel()
     const lab=isLab(id),leaving=isLab(ctx.tab)
+    // Entering or leaving Scene keeps the camera on the same view.
+    if(['Scene','Export'].includes(id)||['Scene','Export'].includes(ctx.tab)&&cropFor(id)==='full')preserve=true
     if(lab&&leaving)preserve=true
     const resume=leaving&&id==='Body'?ctx.resumeDynamic:null
     if(!lab)ctx.resumeDynamic=null
     else if(!leaving)ctx.resumeDynamic=ctx.motion.dynamic&&!ctx.motion.clothing?ctx.motion.time:null
+    const going=['Scene','Animation'].includes(id)&&ctx.cast.going()
     stopMotionOnTabChange(ctx,id,sub,lab,leaving)
     ctx.dom.showTool()
     if(id!=='Face'&&ctx.tab==='Face'&&ctx.sub==='Features')ctx.teethVisible=true
@@ -641,7 +665,9 @@ const ctx={
     // Following a control can cross tool tabs without replacing the
     // reference photos being used to inspect that very control.
     ctx.dom.preview.toolChanged(preserve)
-    ctx.tab=id;ctx.sub=sub||ctx.tabs[id]||pages(ctx)[id][0]
+    ctx.tab=id;ctx.sub=sub||defaultSub(id,ctx.tabs[id],pages(ctx)[id])
+    ctx.cast.sync()
+    ctx.cast.wake(going)
     if(ctx.tab!=='Style'||ctx.sub!=='Textures')ctx.leaveTextureInspection()
     if(leaving||lab)ctx.dynamics.enter()
     ctx.adding=false;ctx.guides.hover(null)
@@ -659,7 +685,7 @@ const ctx={
     ctx.dom.preview.toolChanged()
     if(!ctx.motion.dynamic&&id!=='Motion'&&!isLab(ctx.tab)&&!(ctx.motion.feet&&ctx.tab==='Feet'&&id!=='Measure'))ctx.motion.stop()
     if(ctx.tab==='Face'&&ctx.sub==='Features'&&id!=='Features')ctx.teethVisible=true
-    ctx.sub=id;ctx.tabs[ctx.tab]=id;if(isLab(ctx.tab))ctx.dynamics.enter();ctx.adding=false;ctx.guides.hover(null)
+    ctx.sub=id;ctx.tabs[ctx.tab]=id;ctx.cast.sync();if(isLab(ctx.tab))ctx.dynamics.enter();ctx.adding=false;ctx.guides.hover(null)
     if(ctx.tab!=='Style'||ctx.sub!=='Textures')ctx.leaveTextureInspection()
     ctx.refreshDental();ctx.panel();ctx.repaint();ctx.prepareSculpt()
     if(ctx.featureCrop())return ctx.focus(ctx.featureCrop())
@@ -783,6 +809,7 @@ ctx.eyes=eyePlayback(()=>ctx.stage.renderer.domElement,sample=>{
 ctx.clothing=clothingWorkspace(ctx)
 ctx.dynamics=dynamics(ctx)
 ctx.motion=motionPlayback(ctx)
+ctx.cast=sceneController(ctx)
 bindRuntime(ctx)
 function refreshAccessories(){
   if(ctx.tab==='Clothing'&&ctx.sub==='Library')ctx.panel(true)
@@ -996,6 +1023,7 @@ export async function start(choice){
     else if(notice)ctx.notify(notice,!recovered)
     else if(presetWarning)ctx.notify(presetWarning,true)
     if(import.meta.env.MODE!=='web'&&(import.meta.env.DEV||params.has('qa')))window.humanoit=window.ultrahuman=window.forma=ctx
+    if(key&&!recovered)ctx.cast.presetMotion(key)
     ctx.dom.root.inert=false
     loading.remove()
     document.documentElement.dataset.ready='true'

@@ -51,7 +51,14 @@ export function packagesPage(){
           return h('li','',h('details','',h('summary','',item.title+' · Optional'),
             info(item.use+' Place the nine verified PNGs in Addons/textiles under your private pack. The clothes also work without them.')))
         return row(item.title,missing&&missing.length===0,['skin','athletic','momentum','stockings'].includes(id)?'Optional':'Missing')
-      }),...Object.entries(models).map(([id,item])=>row(item.title,data?.installed?.includes(id))))
+      }),...Object.entries(models).map(([id,item])=>{
+        const installed=data?.installed?.includes(id),line=row(item.title,installed,item.separate?'Optional':'Missing')
+        if(item.separate&&installed===false)line.append(button('Download',async()=>{
+          const {ensureModel}=await import('../package-install.js')
+          await ensureModel(id).catch(error=>{status.textContent=error.message});await load()
+        },'Download','secondary'))
+        return line
+      }))
       if(!web||currentCompanion()?.connected){
         if(web&&!currentCompanion().enabled('hair'))await currentCompanion().checkNative(signal,['hair'])
         await hair.load()
@@ -60,5 +67,5 @@ export function packagesPage(){
   }
   if(web)window.addEventListener('humanoit-companion-disconnected',()=>{if(content.isConnected&&!content.closest('[hidden]'))load()},{signal})
   return {id:'packages',title:'Packages',scope:'This computer',fields:[],content,load,dispose:()=>lifetime.abort(),
-    aliases:'install local assets models MetaHuman hair SAFE-Hair face pose MediaPipe stockings skin momentum clothing footsie feet standing anatomy textiles jewelry accessories rings anklets'}
+    aliases:'install local assets models MetaHuman hair SAFE-Hair face pose MediaPipe RGB MoCap InstantHMR tracking stockings skin momentum clothing footsie feet standing anatomy textiles jewelry accessories rings anklets'}
 }

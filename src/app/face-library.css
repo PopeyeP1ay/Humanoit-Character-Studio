@@ -4,7 +4,11 @@
 .saved-face-actions button{font-size:11.5px;gap:4px}
 .saved-face-actions .ic{width:14px}
 .saved-faces .hint{margin:0}
-.saved-face-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px;max-height:292px;overflow:auto}
+.saved-face-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px}
+.saved-face-list{max-height:430px;overflow:auto}
+.saved-face-heading{position:sticky;top:0;z-index:1;margin:12px 0 6px;padding:4px 0;font-size:12px;font-weight:600;background:var(--panel,#0f1718)}
+.saved-face-waiting{display:grid;place-items:center;width:100%;aspect-ratio:1;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--tone) 78%,#fff),var(--tone) 58%,#2b2928);color:#0006}
+.saved-face-waiting .ic{width:34px;height:34px}
 .saved-face{position:relative;min-width:0}
 .saved-face-pick{display:flex;flex-direction:column;width:100%;border:1px solid var(--pg-border-2);background:var(--fill);overflow:hidden;gap:0}
 .saved-face-pick img{width:100%;aspect-ratio:1;object-fit:cover;display:block}

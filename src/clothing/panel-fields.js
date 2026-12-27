@@ -209,7 +209,7 @@ export function garmentFields(ctx,item,key,active){
     }
   }else if(templates[item.type]?.slot){
     const dimensions={
-      ease:item.type==='cargo'?['Ease',-8,36]:['Ease',-5,16],height:[item.type==='knitCrew'?'Front tuck':'Height',0,100],
+      ease:item.type==='cargo'?['Ease',-8,36]:['Ease',-5,16],height:item.type==='cargo'&&key==='pockets'?['Cargo pockets',0,100,100]:[item.type==='knitCrew'?'Front tuck':'Height',0,100],
       length:item.type==='cargo'?['Length',62,108]:['Length',85,115],scale:['Scale',85,115],tilt:['Tilt',-18,18,1,'°'],
       clearance:['Clearance',0,5,.1,'mm'],offset:['Offset',0,item.type==='lockChain'?50:14,.5,'mm'],
       thickness:['Thickness',.5,4,.05,'mm'],roundness:['Pleat depth',0,100],
@@ -275,7 +275,11 @@ export function garmentFields(ctx,item,key,active){
       position(panel,field('offsetZ','Forward',-1000,1000,1,'mm')),
       position(panel,field('rotation','Rotation',-180,180,1,'°'))
     ]))
-    if(key==='whole')contents.push(group('Garment size',fields('fit',[
+    // Made-to-measure cuts take their fit and length from the body.
+    if(key==='whole'&&item.pattern.tailor)contents.push(group('Garment size',fields('fit',[
+      field('offset','Clearance',0,50,.1,'mm',3)
+    ])))
+    else if(key==='whole')contents.push(group('Garment size',fields('fit',[
       {key:'autoSize',label:'Resize to body',type:'boolean',default:item.type!=='custom'},
       field('ease','Ease',-50,100),field('length','Length',25,250,1,'%',100),
       field('offset','Clearance',0,50,.1,'mm',3)
@@ -321,7 +325,7 @@ export function garmentFields(ctx,item,key,active){
     ]))
     contents.push(group('Fabric properties',[
       ...fields('physical',physical.filter(f=>!['selfCollision','friction'].includes(f.key))),
-      info('NeDO uses fixed friction and self-contact. Bake the drape to update the fit.')
+      info(item.pattern.tailor?'Weight, stretch and bending change how the garment hangs. It is sewn again after each change.':'NeDO uses fixed friction and self-contact. Bake the drape to update the fit.')
     ],false))
   }else{
     if(key==='band'&&item.type==='stocking'&&item.side==='both'){

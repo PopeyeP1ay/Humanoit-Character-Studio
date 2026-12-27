@@ -1,3 +1,7 @@
+// Pattern garments run through the cloth solver in a preview. Sewn garments
+// follow the skin from their own fit instead.
+export const solvesPattern=item=>!!item.pattern&&!item.pattern.tailor
+
 // Standing and streamed playback rebind stocking materials from the current
 // wardrobe. Keep other streamed garments conservative, including their drapes.
 // The veil bakes dye into vertex colours and the ribbon bakes opacity into shadows.
@@ -40,7 +44,7 @@ export function motionOutfit(items,template){
 // An unknown setting remains a dependency by default.
 export function beforePatternSolve(items){
   return items.map(item=>{
-    if(!item.pattern||!item.regions)return item
+    if(!solvesPattern(item)||!item.regions)return item
     const pattern={...item.pattern}
     if(pattern.pleats){
       const {hem,press,stitch,...cut}=pattern.pleats

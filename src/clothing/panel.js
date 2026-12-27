@@ -1,5 +1,5 @@
-import {createPattern} from './pattern.js'
-import {resizeGeneratedPattern} from './generated-pattern.js'
+import {cuts,draftGarment,measureBody} from './tailor.js'
+import {sewingFrame} from './sewing-frame.js'
 import {digitNames,digitLabel} from '../extremities/measure.js'
 import {hasClothing} from './visibility.js'
 import {garmentDevice,pulloverOptimizer} from './cloth-host.js'
@@ -9,7 +9,7 @@ import {browserAccessories,installedAccessories} from '../content/accessory-libr
 import {accessoryEditor,accessoryThumbnail} from './accessory-editor.js'
 import {attr,button,choose,div,h,icon,info,pressed,readFile,section,select,span,titleRow,tool} from '../app/ui.js'
 import {addGarment,createWardrobe,duplicateGarment,fabrics,moveGarment,removeGarment,
-  resetRegion,selectedGarment,setFabric,editRegion,templates} from './wardrobe.js'
+  resetRegion,selectedGarment,setFabric,editRegion,syncRegions,templates} from './wardrobe.js'
 import {applyZfab} from './wardrobe-zfab.js'
 import {garmentFields} from './panel-fields.js'
 import {damageRegions,supportsContact,isTop,garmentSlot,usesPulloverGrid} from './definitions.js'
@@ -32,31 +32,67 @@ function imports(ctx){
   return {load,file}
 }
 
+const fitChoices=[['slim','Slim'],['regular','Regular'],['loose','Loose']]
+const lower=item=>['skirt','trousers','shorts'].includes(item.pattern?.tailor?.cut)
+// Measure the current character and draft a cut in its own size.
+function madeToMeasure(ctx,cut,options){
+  const body=ctx.runtime.root
+  return draftGarment(cut,measureBody(body,sewingFrame(body,ctx.model,cut)),options)
+}
+
+function lengthSlider(value,done){
+  const input=attr(h('input'),{type:'range',min:60,max:140,value,step:1,'aria-label':'Garment length'})
+  const text=span('hint',value+'%')
+  input.oninput=()=>{text.textContent=input.value+'%'}
+  if(done)input.onchange=()=>done(Number(input.value))
+  return {input,row:div('line',span('line-label','Length'),text)}
+}
+
 function garmentGenerator(ctx,add){
-  let kind='shirt',fabric='jersey'
+  let cut='tshirt',fit='regular',fabric='jersey'
   const name=attr(h('input'),{type:'text',placeholder:'Optional garment name','aria-label':'Generated garment name',maxlength:'80'})
   const color=attr(h('input'),{type:'color',value:'#48667a','aria-label':'Garment color'})
-  const width=attr(h('input'),{type:'range',min:85,max:120,value:100,step:1,'aria-label':'Pattern width'})
-  const length=attr(h('input'),{type:'range',min:85,max:120,value:100,step:1,'aria-label':'Pattern length'})
-  const w=span('hint','100%'),l=span('hint','100%'),status=span('hint')
-  width.oninput=()=>{w.textContent=width.value+'%'}
-  length.oninput=()=>{l.textContent=length.value+'%'}
-  const form=div('stack',titleRow('Garment Generator'),
-    select('Garment cut',[['shirt','Sleeveless top'],['skirt','Flared skirt'],['dress','Dress']],kind,v=>{kind=v}),
-    name,select('Fabric',Object.entries(fabrics).map(([id,f])=>[id,f.name]),fabric,v=>{fabric=v}),
-    div('line',span('line-label','Color'),color),div('line',span('line-label','Width'),w),width,
-    div('line',span('line-label','Length'),l),length,
-    button('Generate editable garment',()=>{
-      try{
-        const pattern=resizeGeneratedPattern(createPattern(kind),Number(width.value),Number(length.value))
-        add(s=>{
-          const item=addGarment(s.wardrobe??=createWardrobe(),kind,{name:name.value.trim()||'Generated '+kind,pattern})
-          setFabric(item,'whole',fabric);editRegion(item,'whole','material','color',color.value)
-          visible(s)
-        })
-      }catch(e){status.textContent=e.message||String(e)}
-    },'Plus','primary fill'),status,info('Creates a new sewn pattern using the existing garment solver. Edit the cut and material after generation. Not AI image-to-clothing.'))
-  return form
+  const length=lengthSlider(100),status=attr(span('hint'),{role:'status'})
+  const make=button('Make to measure',()=>{
+    try{
+      const pattern=madeToMeasure(ctx,cut,{fit,length:Number(length.input.value)})
+      add(s=>{
+        const wardrobe=s.wardrobe??=createWardrobe()
+        const item=addGarment(wardrobe,'custom',{name:name.value.trim()||cuts[cut],pattern})
+        setFabric(item,'whole',fabric);editRegion(item,'whole','material','color',color.value)
+        // Wear tops over the waistband. Layers can be reordered afterwards.
+        const over=wardrobe.items.findLastIndex(i=>i.pattern?.tailor&&!lower(i))
+        if(lower(item)&&over>0)moveGarment(wardrobe,item.id,over)
+        if(cut==='skirt'||cut==='dress')s.look.skirt=false
+        visible(s)
+      })
+    }catch(e){status.textContent=e.message||String(e)}
+  },'Plus','primary fill')
+  make.disabled=ctx.s.engine!=='epic'
+  return div('stack',titleRow('Made to measure'),
+    select('Garment',Object.entries(cuts),cut,v=>{cut=v}),select('Fit',fitChoices,fit,v=>{fit=v}),
+    select('Fabric',Object.entries(fabrics).map(([id,f])=>[id,f.name]),fabric,v=>{fabric=v}),
+    div('line',span('line-label','Color'),color),length.row,length.input,name,make,status,
+    info('Measures this character, drafts the pattern pieces and sews them on the body. Takes about ten seconds. Edit the pattern, fabric and fit afterwards.'))
+}
+
+// Draft the same garment again, in another fit or for a changed body.
+function tailorControls(ctx,item){
+  const {tailor}=item.pattern
+  const redraft=changes=>{
+    try{
+      const pattern=madeToMeasure(ctx,tailor.cut,{...tailor,...changes})
+      ctx.edit(s=>{
+        const target=selectedGarment(s.wardrobe)
+        target.pattern=pattern
+        delete target.drape
+        syncRegions(target)
+      },'commit',{panel:true})
+    }catch(e){ctx.error(e)}
+  }
+  const length=lengthSlider(tailor.length,value=>redraft({length:value}))
+  return div('stack',select('Fit',fitChoices,tailor.fit,fit=>redraft({fit})),length.row,length.input,
+    button('Refit to this body',()=>redraft({}),'Ruler','secondary small','Measure the character again and draft new pattern pieces. Replaces edits to the 2D pattern.'))
 }
 
 export function garmentLibrary(ctx){
@@ -295,6 +331,7 @@ function garmentHeader(ctx,item,key){
       button('Save variation to library',()=>accessoryEditor(ctx,item),'Copy','link'))
   }
   if((templates[item.type].fitted||item.pattern)&&item.visible&&ctx.s.look.clothing!==false)header.append(drapeControls(ctx,item))
+  if(item.pattern?.tailor&&ctx.s.engine==='epic')header.append(tailorControls(ctx,item))
   if(region.zfab)header.append(info('Physical controls approximate this fabric. The original coefficients are saved with it.'))
   if(item.visible===false)header.append(button('Show '+item.name,()=>edit((wardrobe,s)=>{
     selectedGarment(wardrobe).visible=true;visible(s)
@@ -303,11 +340,11 @@ function garmentHeader(ctx,item,key){
 }
 
 function drapeControls(ctx,item){
-  const ui=ctx.clothing,busy=ui.baking===item.id
+  const ui=ctx.clothing,busy=ui.baking===item.id,sewn=!!item.pattern?.tailor
   const status=attr(span('garment-title'),{'aria-live':'polite'})
-  const start=button(busy?'Cancel':item.drape?'Rebake':'Bake drape',
+  const start=button(busy?'Cancel':sewn?item.drape?'Sew again':'Save fit':item.drape?'Rebake':'Bake drape',
     busy?ui.cancelBake:ui.bakeDrape,busy?'X':'Layers','secondary small',
-    busy?'Cancel this NeDO bake':'Settle this garment against the current pose with NeDO and save its shape')
+    busy?'Cancel this fit':sewn?'Sew this garment again and keep the result in the project':'Settle this garment against the current pose with NeDO and save its shape')
   start.disabled=!!ui.baking&&!busy
   const remove=item.drape&&!busy?tool('Trash2','Clear baked drape',()=>ctx.edit(s=>{
     ui.clearRest(item.id)
@@ -316,10 +353,10 @@ function drapeControls(ctx,item){
   ctx.watch(()=>{
     const optimizer=usesPulloverGrid(item.type)?pulloverOptimizer():'cpu'
     const device=item.pattern?garmentDevice():optimizer==='metal'?'Metal + CPU':optimizer==='cpu'?'CPU':'Automatic'
-    status.title=ui.restError(item.id)||('NeDO · '+device)
-    status.textContent=busy?'Settling…':ui.restStatus(item.id)??(item.drape?ui.baked(item.id)?'Baked':'Fit changed':device)
+    status.title=ui.restError(item.id)||(sewn?'Sewn inside Humanoit':'NeDO · '+device)
+    status.textContent=busy?'Settling…':ui.restStatus(item.id)??(item.drape?ui.baked(item.id)?sewn?'Saved':'Baked':'Fit changed':sewn?'Ready':device)
   })
-  return div('split garment-bake',div('garment-actions',span('','NeDO'),status),div('garment-actions',start,remove))
+  return div('split garment-bake',div('garment-actions',span('',sewn?'Sewing':'NeDO'),status),div('garment-actions',start,remove))
 }
 
 // Keep a changed test visible even when a hit moves the inspector to a

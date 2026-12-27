@@ -127,7 +127,7 @@ export function createFloor(renderer,scene,{closeUp=false,key}={}) {
           a=mix(a,.99,matteFloor);
         }
         float grid=1.-smoothstep(0.,.6*fwidth(r)+.0005,abs(r-.676));
-        float ring=guides*(1.-sweep)*.22*grid;
+        float ring=guides*(1.-sweep)*.05*grid;
         float opacity=1.-(1.-a)*(1.-ring)*(1.-shadow);
         vec3 result=mix(base,lit,ring/(ring+a+.00001));
         result=mix(result,vec3(.035,.035,.064),shadow/max(.0001,opacity));

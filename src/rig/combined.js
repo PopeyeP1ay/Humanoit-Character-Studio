@@ -183,13 +183,14 @@ export function joinRig(base,b,m,settings){
       const restJaws=dental&&posedJaws(m.head,m.head.teeth,shape)
       const fitBase=dental&&tongueFit(m.head,m.head.teeth,restJaws,shape)
       const inverseJaws=dental&&restJaws.map(j=>j.clone().invert())
-      for(const {name:key,delta} of shapes){
+      for(const {name:key,delta,channels} of shapes){
         const frame=fixed?null:expressionFrame(delta)
         const a=new Float32Array(n*3)
         if(dental){
           const moved=m.head.teeth.map((x,i)=>x+delta[HEAD*3+i])
           const movedJaws=posedJaws(m.head,moved,shape)
-          const fitPose=tongueFit(m.head,moved,movedJaws,shape)
+          // A tongue shape is combined with an open jaw later, so it may leave the mouth here.
+          const fitPose=tongueFit(m.head,moved,movedJaws,shape,{read:k=>channels?.[k]??0,free:true})
           dental.arches.forEach(({start,end},k)=>{
             const change=movedJaws[k].clone().multiply(inverseJaws[k])
             for(let i=start;i<end;i++){

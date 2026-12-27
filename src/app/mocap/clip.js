@@ -1,38 +1,36 @@
-import {Quaternion} from 'three'
-import {headChannels} from '../live-head.js'
-import {bodyChannels} from '../live-body.js'
 import {facialMapping} from '../play-face-map.js'
+import {defaults,performer,solveFace,solveTake,untouched} from './performance.js'
 
 // Use the same external clip interface as FBX. Bind anew for each character.
-export function videoClip(take){
-  const {frames,length,fps,body,face,head=false}=take
-  const at=time=>frames[Math.min(frames.length-1,Math.max(0,Math.round(time*fps)))]
-  return {take,external:true,body:body||head,face,length,fps,frames:frames.length,
+// `raw` plays the tracking as it came in, for comparison.
+export function videoClip(take,{raw=false}={}){
+  const {frames,length,fps,body,face,head=false,hands=false}=take
+  const settings=raw?{...untouched,tracks:take.settings?.tracks}:{...defaults,...take.settings}
+  const tracks={...defaults.tracks,...settings.tracks},fixes=raw?null:take.fixes
+  const solved=new WeakMap()
+  let expression
+  const clip={take,external:true,body:body||head||hands||Object.values(fixes??{}).some(k=>Array.isArray(k[0].value)),
+    face:face&&tracks.face,length,fps,frames:frames.length,
+    // The last solve, with the origin of every joint in every frame.
+    solution:null,
+    get expression(){return expression??=solveFace(take,settings)},
     bind(rig,rest){
-      const state={absolute:true,swap:false,time:0}
-      const solve=body&&bodyChannels(rig,rest,state)
-      const pose=new Quaternion(),rotate=head&&headChannels(rig,rest,pose)
-      return (time,out)=>{
-        const row=at(time)
-        state.points=row.points
-        state.swap=row.swap
-        if(rotate&&row.head){
-          pose.fromArray(row.head)
-          rotate(null,null,out,true)
-        }
-        // An absolute sample must not depend on scrub direction.
-        if(solve)solve(out,0)
-      }
+      const result=solveTake(take,rig,rest,settings),perform=performer(result,rig,rest)
+      clip.solution=result;solved.set(rig,result)
+      return (time,out)=>perform(time,out,fixes)
     },
     sampler({rig}){
-      const names=rig.head?.rawControls??[]
-      const map=facialMapping(names),base=new Float32Array(names.length)
+      const names=rig.head?.rawControls??[],map=facialMapping(names),base=new Float32Array(names.length)
       return time=>{
         const raw=base.slice()
-        const row=at(time)
-        if(face)map.apply(raw,base,row.scores??{},row.neutral,row.gain,row.swap)
+        if(clip.face){
+          const row=frames[Math.min(frames.length-1,Math.max(0,Math.round(time*fps)))]
+          const neutral=take.neutral&&Object.keys(take.neutral).length?take.neutral:row.neutral
+          map.apply(raw,base,clip.expression.at(time,fixes),neutral,(row.gain??1)*settings.expression,row.swap)
+        }
         return {raw}
       }
     }
   }
+  return clip
 }

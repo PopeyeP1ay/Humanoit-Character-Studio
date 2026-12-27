@@ -25,7 +25,9 @@ export function selectedPreset(head){
 function presetShape(id){
   id=faceCards[id]?.base??id
   const settings=allPresets[id]?.settings
-  return settings?{...structuredClone(settings),recipe:id}:{preset:id}
+  // A finer shape stays editable in Precision, one side at a time.
+  const {anatomy}=faceCards[id]??{}
+  return settings?{...structuredClone(settings),recipe:id}:{preset:id,...(anatomy?{anatomy:{left:{...anatomy},right:{...anatomy}}}:{})}
 }
 
 export function faceSettings(preset='neutral',previous={}){
@@ -84,19 +86,29 @@ export const faces=[
   ['browSpread','Brow spread','Brows','browLateral'],
   ['browDown','Knit brows','Brows','browDown'],
   ...browMuscles,
+  ['browOuterL','Raise left brow','Brows','browRaiseOuterL',['browRaiseInL',.45]],
+  ['browOuterR','Raise right brow','Brows','browRaiseOuterR',['browRaiseInR',.45]],
+  ['browDownL','Lower left brow','Brows','browDownL'],
+  ['browDownR','Lower right brow','Brows','browDownR'],
   ['blink','Blink','Eyes','eyeBlink'],
   ['blinkL','Blink left','Eyes','eyeBlinkL'],
   ['blinkR','Blink right','Eyes','eyeBlinkR'],
   ['widen','Widen eyes','Eyes','eyeWiden'],
   ['squint','Squint','Eyes','eyeSquintInner',['eyeCheekRaise',.48]],
+  ['squintL','Squint left','Eyes','eyeSquintInnerL',['eyeCheekRaiseL',.48]],
+  ['squintR','Squint right','Eyes','eyeSquintInnerR',['eyeCheekRaiseR',.48]],
   ['lidRelax','Relax upper lids','Eyes','eyeRelax'],
   ['lidRaise','Lift lower lids','Eyes','eyeLowerLidUp'],
   ['cheekRaise','Raise cheeks','Eyes','eyeCheekRaise'],
   ['lookX','Look left / right','Eyes','eyeLookLeft','eyeLookRight'],
   ['lookY','Look down / up','Eyes','eyeLookDown','eyeLookUp'],
   ['wrinkle','Wrinkle nose','Nose','noseWrinkle'],
+  ['sneerL','Sneer left','Nose','noseWrinkleL',['mouthUpperLipRaiseL',.8]],
+  ['sneerR','Sneer right','Nose','noseWrinkleR',['mouthUpperLipRaiseR',.8]],
   ['nostril','Flare nostrils','Nose','noseNostrilDilate'],
   ['smile','Smile','Mouth','mouthCornerPull',['eyeCheekRaise',.24],['mouthDimple',.12]],
+  ['smileL','Smile left','Mouth','mouthCornerPullL',['eyeCheekRaiseL',.24],['mouthDimpleL',.12]],
+  ['smileR','Smile right','Mouth','mouthCornerPullR',['eyeCheekRaiseR',.24],['mouthDimpleR',.12]],
   ['frown','Frown','Mouth','mouthCornerDepress'],
   ['purse','Purse lips','Mouth','mouthLipsPurseU','mouthLipsPurseD'],
   ['funnel','Round lips','Mouth','mouthFunnelU','mouthFunnelD'],
@@ -105,11 +117,27 @@ export const faces=[
   ['upperLip','Raise upper lip','Mouth','mouthUpperLipRaise'],
   ['lowerLip','Lower bottom lip','Mouth','mouthLowerLipDepress'],
   ['puff','Puff cheeks','Mouth','mouthCheekBlow'],
+  ['cheekSuck','Suck in cheeks','Mouth','mouthCheekSuck'],
+  ['lipPress','Press lips','Mouth','mouthLipsPress'],
+  ['lipBite','Bite lower lip','Mouth','mouthLowerLipBite'],
+  ['mouthShift','Shift mouth left / right','Mouth','mouthLeft','mouthRight'],
   ['jawOpen','Open jaw','Jaw','jawOpen'],
   ['jawShift','Shift jaw','Jaw','jawRight','jawLeft'],
-  ['jawFwd','Jaw forward','Jaw','jawFwd']
+  ['jawFwd','Jaw forward','Jaw','jawFwd'],
+  ['jawClench','Clench jaw','Jaw','jawClench'],
+  ['chinRaise','Raise chin','Jaw','jawChinRaiseD','jawChinRaiseU'],
+  // Below zero the first entry applies, above zero the second. The jaw opens
+  // along, because a tongue cannot pass closed teeth.
+  ['tongueOut','Tongue in / out','Tongue',['tongueIn'],['tongueOut',['jawOpen',.36]]],
+  ['tongueSize','Tongue scale','Tongue',['tongueNarrow','tongueThin'],['tongueWide','tongueThick']],
+  ['tongueWidth','Narrow / wide','Tongue','tongueNarrow','tongueWide'],
+  ['tongueThickness','Thin / thick','Tongue','tongueThin','tongueThick'],
+  ['tongueSide','Move left / right','Tongue','tongueLeft','tongueRight'],
+  ['tongueLift','Move down / up','Tongue','tongueDown','tongueUp'],
+  ['tongueCurl','Curl tip down / up','Tongue','tongueTipDown','tongueTipUp'],
+  ['tongueRoll','Roll sides up','Tongue',['tongueRoll',.7]]
 ]
-const signed=new Set(['lookX','lookY','jawShift'])
+export const signed=new Set(['lookX','lookY','jawShift','mouthShift','tongueOut','tongueSize','tongueWidth','tongueThickness','tongueSide','tongueLift','tongueCurl'])
 export const expressions=faces.map(([id,label,group])=>def(id,label,group,signed.has(id)?-1:0,1,.01))
 export const allExpressionPresets={
   neutral:{label:'Neutral',values:{}},
@@ -121,6 +149,58 @@ export const allExpressionPresets={
   concern:{label:'Concern',values:{browInner:.65,browDown:.26,frown:.47}},
   blink:{label:'Blink',values:{blink:1}},
   teeth:{label:'Show teeth',values:{smile:.48,upperLip:.52,lowerLip:.57,jawOpen:.21}},
+  // Everyday moods, then stronger ones, then play. The groups head the lists in the panel.
+  grin:{group:'Happy',label:'Big grin',values:{smile:1,upperLip:.35,lowerLip:.3,cheekRaise:.4,jawOpen:.12}},
+  softSmile:{group:'Happy',label:'Soft smile',values:{smile:.38,squint:.12}},
+  joy:{group:'Happy',label:'Joy',values:{smile:.95,jawOpen:.4,browRaise:.45,cheekRaise:.45,upperLip:.3}},
+  laughHard:{group:'Happy',label:'Laugh hard',values:{smile:1,squint:.85,blink:.55,jawOpen:.85,upperLip:.5,lowerLip:.3,wrinkle:.2}},
+  proud:{group:'Happy',label:'Proud',values:{smile:.35,lidRelax:.35,chinRaise:.35,browOuter:.2}},
+  love:{group:'Happy',label:'In love',values:{smile:.55,lidRelax:.45,browInner:.4,cheekRaise:.25}},
+  relief:{group:'Happy',label:'Relief',values:{blink:.85,smile:.3,browInner:.35,jawOpen:.14,funnel:.12}},
+  sad:{group:'Sad and afraid',label:'Sad',values:{browInner:.85,frown:.65,lidRelax:.35,lookY:-.25,chinRaise:.25}},
+  cry:{group:'Sad and afraid',label:'Crying',values:{browInner:1,browDown:.3,frown:.85,squint:.7,blink:.35,stretch:.45,jawOpen:.28,chinRaise:.35,lowerLip:.3}},
+  sob:{group:'Sad and afraid',label:'Sobbing',values:{browInner:1,browDown:.45,blink:.9,squint:.6,stretch:.6,frown:.7,jawOpen:.6,upperLip:.35,lowerLip:.3}},
+  hurt:{group:'Sad and afraid',label:'Pain',values:{browDown:.85,blink:.8,squint:.8,wrinkle:.55,stretch:.6,upperLip:.4,lowerLip:.5,jawOpen:.12}},
+  worry:{group:'Sad and afraid',label:'Worried',values:{browInner:.8,browDown:.25,widen:.2,lipBite:.35,frown:.25}},
+  fear:{group:'Sad and afraid',label:'Fear',values:{browRaise:.7,browInner:.45,browDown:.3,widen:.95,stretch:.65,jawOpen:.25,lowerLip:.25}},
+  terror:{group:'Sad and afraid',label:'Terror',values:{browRaise:.9,browInner:.5,widen:1,stretch:.7,jawOpen:.85,lowerLip:.35}},
+  shy:{group:'Sad and afraid',label:'Shy',values:{smile:.32,lookY:-.5,lookX:.35,browInner:.35,lipPress:.3}},
+  annoyed:{group:'Angry',label:'Annoyed',values:{browDown:.55,lidRelax:.35,lipPress:.5,frown:.25}},
+  angry:{group:'Angry',label:'Angry',values:{browDown:1,widen:.35,squint:.3,wrinkle:.25,lipPress:.65,nostril:.6,jawClench:.7}},
+  rage:{group:'Angry',label:'Rage',values:{browDown:1,widen:.55,wrinkle:.85,upperLip:.75,lowerLip:.7,stretch:.55,jawOpen:.32,nostril:.9}},
+  shout:{group:'Angry',label:'Shout',values:{browDown:.9,squint:.4,wrinkle:.5,jawOpen:1,upperLip:.5,lowerLip:.5,nostril:.6,stretch:.25}},
+  snarl:{group:'Angry',label:'Snarl',values:{browDown:.85,sneerL:1,sneerR:.35,upperLip:.35,jawClench:.5,squint:.3}},
+  disgust:{group:'Angry',label:'Disgust',values:{wrinkle:.9,browDown:.55,upperLip:.55,frown:.4,squint:.45,chinRaise:.3}},
+  contempt:{group:'Angry',label:'Contempt',values:{smileL:.6,lidRelax:.4,browOuterR:.5,lipPress:.2}},
+  shock:{group:'Surprised',label:'Shock',values:{browRaise:1,widen:1,jawOpen:.8,funnel:.15}},
+  awe:{group:'Surprised',label:'Awe',values:{browRaise:.6,widen:.55,jawOpen:.32,lookY:.45,smile:.12}},
+  gasp:{group:'Surprised',label:'Gasp',values:{browRaise:.8,widen:.75,jawOpen:.55,funnel:.6}},
+  confused:{group:'Thinking',label:'Confused',values:{browOuterL:.85,browDownR:.75,squintR:.4,mouthShift:-.35,frown:.15}},
+  skeptical:{group:'Thinking',label:'Skeptical',values:{browOuterR:.95,browDownL:.55,lidRelax:.3,lipPress:.3,mouthShift:.3}},
+  thinking:{group:'Thinking',label:'Thinking',values:{lookX:.55,lookY:.55,browDown:.25,purse:.35,mouthShift:.4}},
+  focus:{group:'Thinking',label:'Focused',values:{browDown:.5,squint:.45,lipPress:.35}},
+  bored:{group:'Thinking',label:'Bored',values:{lidRelax:.75,frown:.2,lookX:-.35}},
+  sleepy:{group:'Thinking',label:'Sleepy',values:{lidRelax:1,blink:.45,browRaise:.25,jawOpen:.06}},
+  yawn:{group:'Thinking',label:'Yawn',values:{blink:.85,browRaise:.45,jawOpen:1,funnel:.35,nostril:.4,tongueOut:-.4}},
+  asleep:{group:'Thinking',label:'Asleep',values:{blink:1,jawOpen:.07}},
+  wink:{group:'Playful',label:'Wink',values:{blinkL:1,smileL:.75,smile:.25,cheekRaise:.2}},
+  winkRight:{group:'Playful',label:'Wink right',values:{blinkR:1,smileR:.75,smile:.25,cheekRaise:.2}},
+  smirk:{group:'Playful',label:'Smirk',values:{smileR:.85,lidRelax:.25,browOuterL:.35}},
+  flirt:{group:'Playful',label:'Flirt',values:{lidRelax:.5,smileL:.5,lipBite:.45,browOuterR:.4}},
+  evil:{group:'Playful',label:'Evil grin',values:{smile:.9,browDown:.95,squint:.3,upperLip:.25,lowerLip:.35,jawOpen:.08}},
+  kiss:{group:'Playful',label:'Kiss',values:{purse:1,funnel:.25,blink:.8}},
+  duck:{group:'Playful',label:'Duck face',values:{purse:.75,funnel:.5,cheekSuck:.6,browRaise:.3}},
+  puffed:{group:'Playful',label:'Puffed cheeks',values:{puff:1,lipPress:.4,widen:.25}},
+  whistle:{group:'Playful',label:'Whistle',values:{purse:.85,funnel:.55,jawOpen:.08,browRaise:.25}},
+  bite:{group:'Playful',label:'Bite lip',values:{lipBite:1,browInner:.25,smile:.15}},
+  tongue:{group:'Tongue',label:'Tongue out',values:{tongueOut:1,jawOpen:.1}},
+  cheeky:{group:'Tongue',label:'Cheeky',values:{tongueOut:.75,smile:.65,blinkL:1,cheekRaise:.3}},
+  silly:{group:'Tongue',label:'Silly',values:{tongueOut:1,tongueSide:.7,widen:.85,browOuterL:.8,jawOpen:.25,smile:.35}},
+  bleh:{group:'Tongue',label:'Yuck',values:{tongueOut:1,tongueLift:-.4,wrinkle:.75,browDown:.6,squint:.65,upperLip:.35,jawOpen:.25}},
+  wildTongue:{group:'Tongue',label:'Rock tongue',values:{tongueOut:1,tongueSize:.7,jawOpen:.6,browDown:.7,widen:.7,smile:.4,lowerLip:.3}},
+  lickLips:{group:'Tongue',label:'Lick lips',values:{tongueOut:.6,tongueLift:.6,jawOpen:.12,smile:.3,lidRelax:.2}},
+  tongueRolled:{group:'Tongue',label:'Rolled tongue',values:{tongueOut:.8,tongueRoll:1,jawOpen:.12,funnel:.3}},
+  tongueCurled:{group:'Tongue',label:'Curled tongue',values:{tongueCurl:1,tongueOut:.35,jawOpen:.4}},
 }
 export const expressionPresets=allExpressionPresets
 export const toothModes=[

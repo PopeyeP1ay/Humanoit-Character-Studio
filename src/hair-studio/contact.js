@@ -4,7 +4,21 @@
 const {min,max,floor,ceil,abs,sqrt}=Math
 export const cell=.006,origin=[-.24,.96,-.222],size=[81,97,89]
 const [W,H,D]=size,plane=W*H,unit=.0005
-export function contactField(surfaces,inverse){
+// The band is solid from the front of the outfit to its back. An arm held in front
+// of the body would fill the air behind it, so those parts can be left out.
+// `spare` holds [from, to, radius] in the space of the surfaces.
+function spared(p,parts){
+  const out=new Uint8Array(p.length/3)
+  for(const [a,b,r] of parts){
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=dx*dx+dy*dy+dz*dz||1
+    for(let i=0,n=0;i<p.length;i+=3,n++){
+      const x=p[i]-a[0],y=p[i+1]-a[1],z=p[i+2]-a[2],t=max(0,min(1,(x*dx+y*dy+z*dz)/l))
+      if((x-t*dx)**2+(y-t*dy)**2+(z-t*dz)**2<r*r)out[n]=1
+    }
+  }
+  return out
+}
+export function contactField(surfaces,inverse,spare){
   const near=new Float32Array(plane).fill(Infinity),far=new Float32Array(plane).fill(-Infinity)
   for(const {positions:p,index,anchor} of surfaces){
     const v=new Float32Array(p.length),e=inverse?.elements
@@ -12,9 +26,10 @@ export function contactField(surfaces,inverse){
       const x=p[i],y=p[i+1],z=p[i+2]
       for(let d=0;d<3;d++)v[i+d]=((e?x*e[d]+y*e[d+4]+z*e[d+8]+e[12+d]:p[i+d])-origin[d])/cell
     }
+    const skip=spare?.length?spared(p,spare):null
     // Retain ridges narrower than a grid cell (knitted collars, seams).
     for(let i=0;i<v.length;i+=3){
-      if(anchor&&anchor[i+1]>1.49)continue
+      if(anchor&&anchor[i+1]>1.49||skip?.[i/3])continue
       const x=Math.round(v[i]),y=Math.round(v[i+1]),k=x+y*W
       if(x<0||x>=W||y<0||y>=H)continue
       near[k]=min(near[k],v[i+2]);far[k]=max(far[k],v[i+2])
@@ -22,6 +37,7 @@ export function contactField(surfaces,inverse){
     for(let i=0;i<index.length;i+=3){
       const a=3*index[i],b=3*index[i+1],c=3*index[i+2]
       if(anchor&&min(anchor[a+1],anchor[b+1],anchor[c+1])>1.49)continue
+      if(skip&&(skip[a/3]||skip[b/3]||skip[c/3]))continue
       const x=v[a],y=v[a+1],z=v[a+2]
       const j0=max(0,ceil(min(y,v[b+1],v[c+1]))),j1=min(H-1,floor(max(y,v[b+1],v[c+1])))
       if(j1<j0)continue

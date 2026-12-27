@@ -12,6 +12,7 @@ import {mountPackages} from '../packages.js'
 import {nativeFiles,servePack,packClientId} from './pack-bridge.js'
 import '../../app/editor.css'
 import '../../app/companion-access.css'
+import '../../app/theme.css'
 import './start.css'
 
 function showFrame(entry){

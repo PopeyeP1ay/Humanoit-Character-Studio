@@ -5,6 +5,7 @@ import * as versions from 'virtual:dynamic-version'
 import {prepareSweater,previewSweater} from './preview-sweater.js'
 import {isPullover,usesPulloverGrid} from '../clothing/definitions.js'
 import {faceReference,refitPreviewFace} from './preview-face.js'
+import {solvesPattern} from './preview-outfit.js'
 import {loadPreview,savePreview,loadPatternBase,patternBaseKey,previewBodyKey,previewHairKey,faceKey} from './preview-store.js'
 import {fitHairLoop,fitLoopJoin} from '../hair-studio/preview.js'
 import {compactContacts} from '../hair-studio/follower-contact.js'
@@ -164,7 +165,7 @@ async function bakeBody(input,fps,stride,keys,identity){
     if(usesPulloverGrid(item.type)&&Object.hasOwn(item,'authoredDrape'))item.drape=item.authoredDrape
   }
   const settle=sweaters.filter(item=>!usesPulloverGrid(item.type))
-  const hasPatterns=input.items.some(item=>item.pattern)
+  const hasPatterns=input.items.some(solvesPattern)
   const motionStart=settle.length?8:0
   const motionShare=hasPatterns||sweaters.length?25:clothEnd
   const report=(start,end,i)=>fraction=>self.postMessage({device:'sweater',

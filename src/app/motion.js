@@ -1,7 +1,8 @@
-import {sceneStudio} from './scene-studio/panel.js'
+import {Quaternion} from 'three'
 import {readTake,writeTake,trimTake} from './mocap/take.js'
 import {videoClip} from './mocap/clip.js'
 import {createMocapWorkspace} from './mocap/workspace.js'
+import {soundPlayer} from './mocap/sound.js'
 import './mocap/workspace.css'
 import {headChannels} from './live-head.js'
 import {createRetargeter} from '../motion/retarget.js'
@@ -13,6 +14,7 @@ import {setupSitting,sittingView} from '../motion/sitting-setup.js'
 import {sitting,seatedTrack} from '../motion/sitting.js'
 import {animateIdentity} from '../motion/frame.js'
 import {routines} from '../motion/routines.js'
+import {studioClips,studioGroups} from '../motion/studio.js'
 import {previewBake} from './preview-bake.js'
 import {dynamicPose} from '../motion/preview-cache.js'
 import {pref,setPref,preference as readPreference} from './preferences.js'
@@ -94,7 +96,7 @@ export function motionPlayback(ctx){
 
   const voice=voiceLibrary(ctx)
   const voicePage=()=>ctx.tab==='Animation'&&ctx.sub==='Voice'
-  const clips={...builtins,Footsie:footsie,...footTests}
+  const clips={...builtins,...studioClips,Footsie:footsie,...footTests}
   const demos=typeof __HUMANOIT_MOTION_DEMOS__==='undefined'?[]:__HUMANOIT_MOTION_DEMOS__
   if(demos.includes('Sitting.bin'))clips.Sitting=sitting
   if(demos.includes('Dance.glb')){
@@ -102,8 +104,8 @@ export function motionPlayback(ctx){
     clips.Dance={label:'Dance',length:41.43333,fps:30,frames:1244,planted:true}
   }
   const label=id=>clips[id].label||labelOfClip(id)
-  const studio=sceneStudio(ctx)
-  let mocap,serial=0,analysis,paintStrip=()=>{}
+  // An outside clock drives the character: the MoCap video or the scene.
+  let performing=null,handover=false,mocap,serial=0,analysis,paintStrip=()=>{}
   function tag(){
     return JSON.stringify([selected,ready?.planted,ctx.dynamics.settings(),ctx.dynamics.tools()])
   }
@@ -126,6 +128,7 @@ export function motionPlayback(ctx){
     }
     return builtins[id]?loadClip(id):clips[id]
   }
+  const openGroups=new Set(studioGroups.slice(0,1).map(([group])=>group))
   let selected='Idle',beforeVoice='Idle',speed=1,direction=0,repeat=true,mode='both'
   const savedRoutine=pref('routine','standard')
   let template=Object.hasOwn(routines,savedRoutine)?savedRoutine:'standard',dynamic=false,clothing=false,restoredRoutine=false
@@ -141,6 +144,7 @@ export function motionPlayback(ctx){
   }
   let syncPanel=()=>{},priorEyes='off',suspended=0
   function bodyTrack(){return selected==='Voice'?false:selected===paired?!!ready?.body:!selected.endsWith('Pose')&&mode!=='face'}
+  const sound=soundPlayer()
   let takePlayer,waiting=0,fullTake=readPreference('sitting.fullBake')
   let meterStart,framesDrawn=0,measuredRate
   function countFrame(){
@@ -181,7 +185,10 @@ export function motionPlayback(ctx){
       })
     }
     if(direction&&!raf)raf=requestAnimationFrame(tick)
+    if(direction>0&&!performing&&!liveTest&&!dynamic&&inLibrary(selected))ctx.cast?.leadPlays(selected,time,speed)
   }
+  // Motions any character in the scene can play.
+  const inLibrary=id=>id==='Idle'||!!studioClips[id]?.body
   function prepareTake(){
     const speech=selected==='Voice',seated=ready.seated&&bodyTrack()
     const take=seated?undefined:{clip:ready,voice:speech,
@@ -208,10 +215,20 @@ export function motionPlayback(ctx){
     const tracking=liveTest&&faceCapture.active&&!!ctx.model.rest?.rotations&&ctx.runtime.root.jointNames.includes('head')
     const trackedMotion=(rig,rest)=>{
       const head=headChannels(rig,ctx.model,faceCapture.head.pose)
-      if(faceCapture.body.enabled&&testMotion==='face'){
-        const body=bodyChannels(rig,ctx.model,faceCapture.body)
+      // The tracked joints take over from the motion. The others keep playing it.
+      if(faceCapture.body.enabled&&testMotion!=='face'&&testMotion!=='sandbox'){
+        const convert=createRetargeter(rig,rest),body=bodyChannels(rig,ctx.model,faceCapture.body)
         return (rotations,translations,out)=>{
-          head(rotations,translations,out)
+          convert(rotations,translations,out)
+          faceCapture.body.head=faceCapture.head.seen?faceCapture.head.pose.toArray():null
+          body.over(out)
+        }
+      }
+      if(faceCapture.body.enabled&&testMotion==='face'){
+        const body=bodyChannels(rig,ctx.model,faceCapture.body),authored=headChannels(rig,ctx.model,new Quaternion())
+        return (rotations,translations,out)=>{
+          authored(rotations,translations,out)
+          faceCapture.body.head=faceCapture.head.seen?faceCapture.head.pose.toArray():null
           body(out)
         }
       }
@@ -223,6 +240,9 @@ export function motionPlayback(ctx){
       }
     }
     player=animateIdentity(ctx.runtime.root,ctx.model,ctx.s,liveTest?liveClip(ready):ready,{
+      mouth:!liveTest&&ctx.cast?ctx.cast.leadMouth:null,
+      sceneSoft:!liveTest&&ctx.cast?()=>ctx.cast.softens:null,
+      yielding:(performing||ctx.cast?.crowd)&&!liveTest?frame=>ctx.cast.yieldFrame(frame):null,
       ground:liveTest?true:!ctx.dynamics.active()&&!ready.external,bodyTrack:liveTest&&testMotion==='face'?tracking:bodyTrack(),
       faceTrack:liveTest?(testFace||faceCapture.active):selected==='Voice'||(selected===paired?!!ready.face:mode!=='body'||selected.endsWith('Pose')),
       ...(liveTest?{relaxFeet:testQuality==='original'&&testMotion!=='sandbox',...(testMotion==='sandbox'?{retargeter:sandboxRetarget(sandbox.state),previewLift:()=>sandbox.state.y}:{}),...(tracking?{retargeter:trackedMotion}:{})}:{})
@@ -237,9 +257,14 @@ export function motionPlayback(ctx){
       ctx.crop='full'
       fit=true
     }
-    if(liveTest){environment.attach(interactive()||testMotion==='face'?ctx.stage:null);cameraTest.apply(frame,time,ready.length,interactive()?mouse:null)}
+    // The arena is for walking around. Its mirror would stand between the camera
+    // and a character that follows a performer.
+    if(liveTest){environment.attach(interactive()?ctx.stage:null);cameraTest.apply(frame,time,ready.length,interactive()?mouse:null)}
     ctx.stage.update(frame,previewLook(),liveTest&&cameraTest.mode!=='orbit'?false:fit)
   }
+  // The scene keeps the time of a performance itself.
+  const rolling=()=>!!performing&&!!ctx.cast?.rolling
+  let quickCloth=false,slowFrames=0
   function draw(fit=false){
     if(!enabled||!player||suspended||time===rendered)return
     if(takePlayer){
@@ -289,15 +314,19 @@ export function motionPlayback(ctx){
     if(liveTest&&!contacts)ctx.dynamics.hide()
     const result=contacts?ctx.dynamics.update(m,at,!direction||rendered<0||time<rendered,checkpoint?.contact):m
     const solvedAt=performance.now()
-    const frame=liveTest?{...result,playPreview:true,playFastCloth:testCloth==='fast'&&!testContacts,playFloorInterval:testQuality==='original'?100:250,hairPlayback:!!direction&&testHair}:direction?{...result,hairPlayback:true}:result
+    const frame=liveTest?{...result,playPreview:true,playFastCloth:testCloth==='fast'&&!testContacts,playFloorInterval:testQuality==='original'?100:250,hairPlayback:!!direction&&testHair}:direction||rolling()?{...result,hairPlayback:true,...(quickCloth?{playPreview:true,playFastCloth:true}:{})}:result
+    const drawnFrom=performance.now()
     present(frame,fit)
+    // Fitting a full outfit exactly to every pose can take most of a second. Then it
+    // follows the body with its quick fit while playing, and exactly when paused.
+    if(!liveTest&&(direction||rolling())&&!quickCloth&&performance.now()-drawnFrom>70&&++slowFrames>1)quickCloth=true
     if(liveTest&&direction)profile(posed-begin,solvedAt-posed,performance.now()-solvedAt)
     rendered=time
     paintStrip()
     sync()
   }
   function pause(){
-    faceCapture.stop()
+    faceCapture.stop();sound.pause()
     if(selected==='Voice')ready?.audio?.pause()
     meterStart=measuredRate=null;framesDrawn=0
     const settle=direction&&takePlayer&&enabled&&!loading
@@ -315,8 +344,7 @@ export function motionPlayback(ctx){
     sync()
   }
   function stop(redraw=true,cancel=false){
-    studio.detach()
-    mocap?.dispose();mocap=null
+    performing=null;if(!handover)mocap?.suspend()
     pause()
     ++task
     const restoreHead=selected==='Voice'&&ctx.crop==='head'&&!!takePlayer
@@ -367,6 +395,7 @@ export function motionPlayback(ctx){
       const elapsed=last==null||takePlayer?.buffering?0:Math.max(0,(now-last)*.001)
       const dt=Math.min(liveTest ? .09 : .25,elapsed)
       if(interactive()){sandbox.environment(environment.settings.size,environment.boxes);sandbox.step(Math.min(.30,elapsed)*testSpeed,mouse.yaw)}
+      if(ready.take?.sound&&!liveTest)sound.sync(ready.take.sound,time,direction>0,speed)
       const n=ready.length
       if(selected==='Voice')time=Math.min(n,ready.audio.currentTime)
       else time+=direction*dt*(liveTest?testSpeed:dynamic?1:selected===paired?sequences.rate:speed)
@@ -430,13 +459,36 @@ export function motionPlayback(ctx){
       direction=still?0:dir
       // The small authoring tests are live. For an exact paused Footsie
       // frame also solve locally, so an edit needn't bake the full loop.
-      if(!liveTest&&!still&&!ready.footTest&&(!ready.footsie||direction)&&(!player||baker.pending||ready.footsie&&!takePlayer)){
+      if(!liveTest&&!performing&&!((ctx.cast?.crowd||ctx.s.look.smoke)&&inLibrary(id))&&!still&&!ready.footTest&&(!ready.footsie||direction)&&(!player||baker.pending||ready.footsie&&!takePlayer)){
         prepareTake()
         if(loading){showPendingFootsie();return}
       }
       if(!player)create()
       begin()
     }catch(e){fail(e)}
+  }
+  const mine=id=>'Take-'+id
+  function remember(id,{label,take}){
+    const key=mine(id)
+    if(clips[key]?.take!==take)clips[key]=Object.assign(videoClip(take),{label})
+    else clips[key].label=label
+    return key
+  }
+  // Show one moment of a performance without baking, so edits appear at once.
+  function perform(id,entry,seconds=0,clip=null){
+    // Without a recording the id names a library motion.
+    const key=entry?remember(id,entry):id,wanted=entry?clip??clips[key]:clip
+    if(performing!==id||!enabled||selected!==key){
+      handover=true
+      try{if(enabled||loading)stop(false)}finally{handover=false}
+      performing=id;mode='both';ready=null
+      if(clip)clips[key]=clip
+      return start(key,0,seconds)
+    }
+    if(!ready||!player)return
+    if(wanted&&ready!==wanted){ready=clips[key]=wanted;create()}
+    time=clamp(seconds,0,ready.length)
+    try{draw()}catch(e){fail(e)}
   }
   function play(){
     if(previewPage()&&!liveTest)return startTest()
@@ -477,6 +529,7 @@ export function motionPlayback(ctx){
     start(id,play?1:0,0)
     if(id==='Footsie'){ctx.side='both';ctx.focus('feet')}
     else if(id==='Sitting'){if(ctx.s.pose!=='sitting')ctx.focus('full')}
+    else if(clips[id].move&&(!clips[id].body||id.startsWith('Test-head')||id.startsWith('Face-')))ctx.focus('head')
     else if(!builtins[id])ctx.focus('far')
     else if(changedGroup)ctx.focus('full')
   }
@@ -527,9 +580,14 @@ export function motionPlayback(ctx){
         if(!/\.(glb|gltf|fbx|bvh|uhmotion|uhtake)$/i.test(file.name))throw Error('Unsupported file type.')
         const bytes=await file.arrayBuffer()
         if(ctx.s!==project)return
-        const items=/\.uhtake$/i.test(file.name)?[videoClip(readTake(bytes))]:/\.uhmotion$/i.test(file.name)?[{...openBake(new Uint8Array(bytes),ctx.model,ctx.runtime.root),baked:true,bytes:new Uint8Array(bytes)}]:await readMotion(bytes,file.name,true)
+        const items=/\.uhtake$/i.test(file.name)?[{take:readTake(bytes)}]:/\.uhmotion$/i.test(file.name)?[{...openBake(new Uint8Array(bytes),ctx.model,ctx.runtime.root),baked:true,bytes:new Uint8Array(bytes)}]:await readMotion(bytes,file.name,true)
         if(ctx.s!==project)return
         for(const item of items){
+          if(item.take){
+            const id='file-'+(++serial),entry={label:file.name.replace(/\.uhtake$/i,'').slice(0,100),take:item.take}
+            first??=remember(id,entry);ctx.cast?.setTake(id,entry)
+            continue
+          }
           const id='Local'+(++serial)
           first??=id
           clips[id]={...item,label:file.name+(items.length>1?' · '+item.clipName:'')}
@@ -731,10 +789,11 @@ export function motionPlayback(ctx){
     }
     const capturePanel=live&&faceCapture.panel({allowed:canCapture,changed:refreshLive,
       saveTake:take=>{
-        clips['Local'+(++serial)]={...videoClip(take),label:'Live take '+serial}
-        ctx.notify('Live take '+serial+' added to Animation → Library for this session.')
+        const id='live-'+(++serial),entry={label:'Live take '+serial,take}
+        remember(id,entry);ctx.cast?.setTake(id,entry)
+        ctx.notify('Live take '+serial+' is ready. Edit it in MoCap or play it from the Library.')
       },
-      bodyAvailable:()=>testMotion==='face',
+      bodyAvailable:()=>testMotion!=='sandbox',
       names:ctx.runtime.root?.head?.rawControls??[],
       prepare:async()=>{
         if(!liveTest)await startTest()
@@ -773,20 +832,11 @@ export function motionPlayback(ctx){
     return area
   }
   function panel(){
-    if(ctx.tab==='Animation'&&['Scene Studio','MoCap'].includes(ctx.sub))syncPanel=paintStrip=()=>{}
-    if(ctx.tab==='Animation'&&ctx.sub==='Scene Studio'){
-      if(enabled||loading||liveTest)stop(false)
-      return studio.panel()
-    }
+    if(ctx.tab==='Animation'&&ctx.sub==='MoCap')syncPanel=paintStrip=()=>{}
     if(ctx.tab==='Animation'&&ctx.sub==='MoCap'){
-      if(liveTest||enabled||loading)stop(false)
-      if(!mocap||mocap.disposed)mocap=createMocapWorkspace({apply(take){
-        const id='Local'+(++serial)
-        clips[id]={...videoClip(take),label:'Video take '+serial}
-        ctx.switchTab('Animation',true,'Library')
-        start(id,1,0).catch(e=>ctx.error(e))
-      }})
-      return mocap.root
+      if(liveTest||(enabled||loading)&&!performing)stop(false)
+      mocap??=createMocapWorkspace(ctx)
+      return mocap.show()
     }
 
     if(previewPage())return playPanel()
@@ -905,19 +955,24 @@ export function motionPlayback(ctx){
         row('First frame',from),row('Last frame',to),
         button('Trim to new clip',async()=>{
           try{
-            const id='Local'+(++serial)
-            clips[id]={...videoClip(trimTake(take,+from.value-1,+to.value)),label:'Trim '+serial}
-            ctx.panel(true);await start(id,1,0)
+            const id='trim-'+(++serial),entry={label:'Trim '+serial,take:trimTake(take,+from.value-1,+to.value)}
+            const key=remember(id,entry);ctx.cast?.setTake(id,entry)
+            ctx.panel(true);await start(key,1,0)
           }catch(e){ctx.error(e)}
         },'Scissors','secondary fill'),
+        button('Edit in MoCap',()=>{
+          mocap??=createMocapWorkspace(ctx)
+          const id=Object.keys(clips).find(k=>clips[k]===item)?.replace(/^Take-/,'')
+          stop();mocap.open(id,{label:item.label,take});ctx.switchTab('Animation',true,'MoCap')
+        },'SlidersHorizontal','secondary fill'),
         button('Save recording (.uhtake)',async()=>{
           try{await download(writeTake(take),slug(item.label)+'.uhtake','application/json',{covered:true})}
           catch(e){ctx.error(e)}
         },'Save','secondary fill'))
     }
     let footsieSeconds
-    const captures=Object.keys(clips).filter(k=>!builtins[k]&&!clips[k].footTest&&(library||clips[k].seated||clips[k].footsie))
-    const groups=library&&ctx.sub!=='Library'?[]:[['Motion capture',captures],...clipGroups]
+    const captures=Object.keys(clips).filter(k=>!builtins[k]&&!clips[k].footTest&&!clips[k].move&&(library||clips[k].seated||clips[k].footsie))
+    const groups=library&&ctx.sub!=='Library'?[]:[['Motion capture',captures],...clipGroups,...(library?studioGroups:[])]
     for(const [group,list] of groups){
       if(!list.length)continue
       const grid=div('motion-list'+(list.length===3||group==='Motion capture'?' technical':''))
@@ -932,7 +987,13 @@ export function motionPlayback(ctx){
         }else if(animated)key.append(span('motion-seconds',clips[id].length.toFixed(1)+'s'))
         buttons.push([key,id]);grid.append(key)
       }
-      const section=div('motion-group',h('h3','',group),grid)
+      const studio=!!clips[list[0]].move,section=studio?h('details','motion-group'):div('motion-group',h('h3','',group),grid)
+      if(studio){
+        // Long lists fold away. The one that is playing opens by itself.
+        section.open=openGroups.has(group)||list.includes(selected)
+        section.append(h('summary','',group,span('motion-seconds',String(list.length))),grid)
+        section.addEventListener('toggle',()=>section.open?openGroups.add(group):openGroups.delete(group))
+      }
       if(group==='Motion capture')hero.after(section)
       else area.append(section)
     }
@@ -1116,7 +1177,14 @@ export function motionPlayback(ctx){
     mode=selected==='Idle'?'both':'body'
     ready=null;player=null;time=0
   }
-  return {panel,projectClip,keep,bindFootStrip(panel,refresh){footStrip={panel,refresh}},redraw(){rendered=-1;draw()},selectClip,play,seek,step,stop,cancelPreview,pause,still,start,refresh,previewBody,startRoutine,reviewGarments,setRoutine,setFullTake,get fullTake(){return fullTake},rememberRoutine,restoreRoutine,
+  return {
+    library:()=>[['General',[['Idle','Idle']]],...studioGroups.map(([group,ids])=>[group,ids.filter(id=>studioClips[id].body).map(id=>[id,studioClips[id].label])])].filter(([,list])=>list.length),
+    libraryClip:id=>inLibrary(id)&&studioClips[id]||null,
+    loadLibrary:async id=>{if(!inLibrary(id))throw Error('Unknown motion.');return studioClips[id]??loadClip(id)},
+    panel,projectClip,keep,perform,remember,get performing(){return performing},get yields(){return !!(performing||ctx.cast?.crowd)&&!liveTest},
+    // The solved joints on screen, for comparing with the tracked performer.
+    joint(name){const m=player?.model,i=ctx.runtime.root?.jointNames.indexOf(name);return m?.joints&&i>=0?[m.joints[3*i],m.joints[3*i+1],m.joints[3*i+2]]:null},
+    bindFootStrip(panel,refresh){footStrip={panel,refresh}},redraw(){rendered=-1;draw()},selectClip,play,seek,step,stop,cancelPreview,pause,still,start,refresh,previewBody,startRoutine,reviewGarments,setRoutine,setFullTake,get fullTake(){return fullTake},rememberRoutine,restoreRoutine,
     gameHairClip:baker.gameHairClip,
     hasClip:id=>Object.hasOwn(clips,id),
     get footClip(){return clips[selected]?.footsie||clips[selected]?.footTest?clips[selected]:null},

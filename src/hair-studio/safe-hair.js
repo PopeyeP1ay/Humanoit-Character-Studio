@@ -41,6 +41,20 @@ function readStrands(buffer){
 function register({n,t,coord},radius){
   const size=min(2048,n),roots=new Float32Array(3*size)
   for(let i=0;i<size;i++)for(let d=0;d<3;d++)roots[i*3+d]=coord(floor(i*n/size)*3*t+d)
+  const lo=[.7,.7,.7,-10,-80,-20],hi=[1.15,1.15,1.15,10,10,50]
+  // Start with a uniform change of head size, estimated at the median root.
+  // Scaling about the crown keeps a Y adjustment from translating the cap.
+  const initial=[.85,.85,.85,0,-35,20],ratios=new Float64Array(size)
+  for(let i=0;i<roots.length;i+=3){
+    const x=roots[i]*initial[0],y=roots[i+1]*initial[1]+initial[4],z=roots[i+2]*initial[2]+initial[5]
+    ratios[i/3]=radius(atan2(x,z),atan2(y,Math.hypot(x,z)))/Math.hypot(x,y,z)
+  }
+  const factor=max(lo[0]/initial[0],min(hi[0]/initial[0],ratios.sort()[size>>1]))
+  return refineFit(roots,radius,initial.map(x=>x*factor),lo,hi)
+}
+
+// Search scale and offset for the smallest gap between the roots and the scalp.
+export function refineFit(roots,radius,fit,lo,hi){
   function loss([sx,sy,sz,tx,ty,tz]){
     let sum=0
     for(let i=0;i<roots.length;i+=3){
@@ -51,18 +65,8 @@ function register({n,t,coord},radius){
     }
     return sum
   }
-  const lo=[.7,.7,.7,-10,-80,-20],hi=[1.15,1.15,1.15,10,10,50]
-  // Start with a uniform change of head size, estimated at the median root.
-  // Scaling about the crown keeps a Y adjustment from translating the cap.
-  const initial=[.85,.85,.85,0,-35,20],ratios=new Float64Array(size)
-  let crown=-Infinity
-  for(let i=0;i<roots.length;i+=3){
-    const x=roots[i]*initial[0],y=roots[i+1]*initial[1]+initial[4],z=roots[i+2]*initial[2]+initial[5]
-    ratios[i/3]=radius(atan2(x,z),atan2(y,Math.hypot(x,z)))/Math.hypot(x,y,z)
-    crown=max(crown,roots[i+1])
-  }
-  const factor=max(lo[0]/initial[0],min(hi[0]/initial[0],ratios.sort()[size>>1]))
-  let fit=initial.map(x=>x*factor),best=loss(fit)
+  let crown=-Infinity,best=loss(fit)
+  for(let i=1;i<roots.length;i+=3)crown=max(crown,roots[i])
   for(const step of [10,5,2,1,.5,.25,.125]){
     for(let pass=0;pass<30;pass++){
       const before=best
@@ -82,7 +86,7 @@ function register({n,t,coord},radius){
 
 // Test the chord between consecutive stations as well as the roots. Prefer
 // other real strands to pushing a lock out through the opposite side of an ear.
-function crossesEar(paths,start){
+export function crossesEar(paths,start){
   // Leave a millimetre for the final snap from the radius field to the skin.
   for(const [ex,ey,ez,a,b,c] of earColliders){
     const rx=a+.001,ry=b+.001,rz=c+.001

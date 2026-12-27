@@ -16,13 +16,22 @@ function allowedRedirect(original,url){
 
 export class AssetError extends Error {}
 
+// Publishers answer from several addresses and one of them can be down. Nothing
+// has been transferred yet, so asking again is safe.
+async function reach(url,options){
+  for(let left=2;;left--){
+    try{return await fetch(url,options)}
+    catch(error){if(!left||options.signal?.aborted||error.cause?.code!=='UND_ERR_CONNECT_TIMEOUT')throw error}
+  }
+}
+
 async function request(asset,signal){
   const origin=new URL(asset.url),headers={'accept-encoding':'identity'}
   const range=asset.compressed&&asset.start+'-'+(asset.start+asset.compressed-1)
   if(range)headers.range='bytes='+range
   let url=origin
   for(let i=0;i<7;i++){
-    const res=await fetch(url,{headers,redirect:'manual',signal})
+    const res=await reach(url,{headers,redirect:'manual',signal})
     if([301,302,303,307,308].includes(res.status)&&res.headers.has('location')){
       await res.body?.cancel()
       url=new URL(res.headers.get('location'),url)

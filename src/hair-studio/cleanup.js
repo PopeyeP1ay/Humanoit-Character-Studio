@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {readLocalGLB} from '../wardrobe/import.js'
-import {button,div,h,info,attr,select,row,titleRow} from '../app/ui.js'
+import {button,div,h,info,attr,select,row,titleRow,toggle} from '../app/ui.js'
+import {fitMeshStrands,traceBust} from './mesh-strands.js'
 import {sampleBust,isolateHair,bustFit,mannequinYaw,defaultThreshold} from './key.js'
 
 // Ignore the keyed mannequin and use the median to suppress baked highlights.
@@ -54,7 +55,23 @@ export async function cleanBust(file,key,signal,generated=false,radius){
     let result,mode='Hair'
     const threshold=attr(h('input'),{type:'range',min:3,max:75,value:defaultThreshold*100,'aria-label':'Color threshold'})
     const message=info('')
-    const accept=button('Fit cleaned hair',()=>dialog.close('fit'),'Scan','primary fill')
+    const accept=button('Use as wig',()=>dialog.close('fit'),'Scan','secondary fill')
+    const options={face:'auto',brows:false}
+    let strands
+    const cancel=new AbortController(),stop=AbortSignal.any([signal,cancel.signal])
+    const convert=button('Convert',async()=>{
+      controls.inert=accept.disabled=convert.disabled=true
+      try{
+        message.textContent='Reading the model…'
+        await new Promise(done=>setTimeout(done,30))
+        strands=fitMeshStrands(await traceBust(root,options,stop,text=>{message.textContent=text}),radius)
+        dialog.close('strands')
+      }catch(e){
+        if(stop.aborted)return
+        controls.inert=accept.disabled=convert.disabled=false
+        message.textContent=e.message
+      }
+    },'Waypoints','primary fill')
     const modes=['Raw','Mask','Hair'].map(label=>button(label,()=>{mode=label;refresh()},'','secondary'))
     function refresh(){
       result=isolateHair(samples,key,+threshold.value/100)
@@ -91,21 +108,27 @@ export async function cleanBust(file,key,signal,generated=false,radius){
       message.textContent=result.error||Math.round(result.ratio*100)+'% removed · '+(result.indices.length/3).toLocaleString()+' triangles kept. '+
         (result.warning||'Check the ears, shoulders and tips.')
       accept.disabled=!!result.error
+      convert.disabled=!!result.error||key!=='lime'
+      convert.title=key==='lime'?'':'Strand conversion needs green skin'
       render()
     }
     threshold.oninput=refresh
-    dialog=h('dialog','groom-clean stack',titleRow('Remove mannequin'),renderer.domElement,
-      div('groom-row',...modes),row('Key',select('Mannequin color',[['lime','Green'],['magenta','Magenta']],key,v=>{key=v;refresh()})),
-      row('Threshold',threshold),message,div('groom-row',button('Cancel',()=>dialog.close(),'X','secondary'),accept))
-    dialog.setAttribute('aria-label','Remove mannequin')
+    const controls=div('stack',div('groom-row',...modes),row('Key',select('Mannequin color',[['lime','Green'],['magenta','Magenta']],key,v=>{key=v;refresh()})),
+      row('Threshold',threshold),
+      row('Facial hair',select('Facial hair',[['auto','Detect'],['none','None']],options.face,v=>{options.face=v})),
+      toggle('Convert eyebrows',options.brows,v=>{options.brows=v}))
+    dialog=h('dialog','groom-clean stack',titleRow('Hair from a 3D head'),renderer.domElement,controls,message,
+      div('groom-row',button('Cancel',()=>dialog.close(),'X','secondary'),accept,convert))
+    dialog.setAttribute('aria-label','Hair from a 3D head')
     document.body.append(dialog)
     refresh()
     const selected=await new Promise(resolve=>{
-      dialog.onclose=()=>resolve(dialog.returnValue==='fit')
+      dialog.onclose=()=>{cancel.abort();resolve(dialog.returnValue)}
       signal.addEventListener('abort',()=>dialog.close(),{once:true})
       dialog.showModal()
     })
-    if(selected&&!signal.aborted){
+    if(selected==='strands'&&!signal.aborted)return strands
+    if(selected==='fit'&&!signal.aborted){
       const {positions,indices,flowMap}=result
       const {registered,...fit}=bustFit(samples,result,radius)
       if(flowMap&&!registered)delete flowMap.coverage

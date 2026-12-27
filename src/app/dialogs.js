@@ -96,6 +96,7 @@ export function bindDialogs(ctx){
     const {conformDialog}=await import('./conform-dialog.js')
     return conformDialog(ctx,modal,file)
   }
+  ctx.popup=menu
   ctx.menu=anchor=>menu(anchor,[
     ['New project','FilePlus2',()=>ctx.files.fresh()],
     ['Open project','FolderOpen',()=>ctx.files.show(),'⌘O'],
@@ -187,7 +188,22 @@ export function bindDialogs(ctx){
   ctx.exportMenu=()=>{
     if(ctx.hairPreview)return ctx.notify('Apply or leave the hairstyle preview before exporting.')
     const {main,close}=modal('Export '+ctx.s.name,{cls:'export-window'})
-    const save=(name,description,ico,fn)=>main.append(action(name,description,ico,()=>{close();fn()}))
+    exportActions(main,close)
+  }
+  // The Export workspace and the project menu list the same actions.
+  ctx.exportPanel=()=>{
+    const main=div('pad stack export-page')
+    if(ctx.s.engine==='epic'){
+      main.append(titleRow('Scene'),action('Scene file','Every character as an editable project, with imported models · .uhscene','Layers',()=>ctx.cast.saveScene()),titleRow('Character · '+ctx.s.name))
+    }
+    exportActions(main,()=>{})
+    return main
+  }
+  function exportActions(main,close){
+    const save=(name,description,ico,fn)=>main.append(action(name,description,ico,()=>{
+      if(ctx.hairPreview)return ctx.notify('Apply or leave the hairstyle preview before exporting.')
+      close();fn()
+    }))
     const send=kind=>()=>ctx.task('Preparing export…',async()=>{
       const {exportAsset}=await import('./export.js')
       await exportAsset(ctx,kind)
@@ -262,7 +278,7 @@ export function bindDialogs(ctx){
         else ctx.files.show()
         return
       }
-      if(!popup&&!cmd&&ctx.dom.preview.shortcut(e))return
+      if(!popup&&!cmd&&(ctx.cast.shortcut(e)||ctx.dom.preview.shortcut(e)))return
       if(editing&&!e.target.matches('input[type=range]'))return
       if(cmd&&(k==='z'||k==='y')){e.preventDefault();ctx.travel(e.shiftKey||k==='y'?1:-1);return}
       if(editing||cmd||e.altKey||e.repeat)return

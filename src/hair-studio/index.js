@@ -45,6 +45,17 @@ export function hairStudio(body,parent){
   })
   const wantsLocks=()=>!brushing&&(mode==='Hybrid'||mode==='Locks')
   const ensureLocks=options=>session.ensure(options)
+  // Forearms with hands, when they are raised.
+  function forearms(m){
+    const names=body.jointNames,at=name=>{const i=names?.indexOf(name)??-1;return i<0||!m.joints?null:Array.from(m.joints.slice(3*i,3*i+3))}
+    const chest=at('spine_03'),out=[]
+    for(const side of ['l','r']){
+      const elbow=at('lowerarm_'+side),wrist=at('hand_'+side)
+      if(!chest||!elbow||!wrist||wrist[1]<chest[1]-.35)continue
+      out.push([elbow,wrist.map((v,k)=>v+.6*(v-elbow[k])),.105])
+    }
+    return out
+  }
   function surfaces(m){
     const layers=[{positions:m.positions,index:body.triangles,anchor:body.anchor}]
     if(api.wornLayers&&!m.hairPlayback&&!m.preview&&(look?.clothing===false||model?.preview||model?.routinePreview)){
@@ -68,6 +79,8 @@ export function hairStudio(body,parent){
     contact=scalp=fitKey=stats=liveTime=current=null
     base=key=shapeKey=source=playing=null
   }
+  // A field around a full outfit is slow to make, so it is made less often.
+  let fieldCost=0
   function stop(){
     ++shakeToken
     shakeWorker?.terminate()
@@ -261,12 +274,12 @@ export function hairStudio(body,parent){
         live=createLiveLocks(session.bake.rig,s,{scalp,colliders:earColliders,contact})
         physics=live.solver
       }
-      if(liveTime===null||now-liveTime>=100){
+      if(liveTime===null||now-liveTime>=Math.max(100,10*fieldCost)){
         if(hybrid){
           liveField=(liveUpdate??=createLockField())(surfaces(m),parent.matrix.clone().invert())
           session.view.useSupport(liveField.support())
-        }else view.useSurface(contactField(surfaces(m),parent.matrix.clone().invert()))
-        liveTime=now
+        }else view.useSurface(contactField(surfaces(m),parent.matrix.clone().invert(),forearms(m)))
+        liveTime=now;fieldCost=performance.now()-now
       }
       material(true)
       if(hybrid){

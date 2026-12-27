@@ -53,11 +53,11 @@ export function normalizeDrape(record){
   return {version,key,rotations:rotations.slice(),offsets}
 }
 export function packDrape({key,base,rotations},positions){
-  if(!Array.isArray(positions)||positions.length!==base.length)throw Error('NeDO returned a different garment mesh.')
+  if(!Array.isArray(positions)||positions.length!==base.length)throw Error('The cloth solver returned a different garment mesh.')
   const bytes=new Uint8Array(base.length*2),view=new DataView(bytes.buffer)
   for(let i=0;i<base.length;i++){
     const n=Math.round((positions[i]-base[i])*scale)
-    if(!Number.isFinite(positions[i])||!Number.isFinite(n)||Math.abs(n)>32767)throw Error('NeDO returned an unstable drape.')
+    if(!Number.isFinite(positions[i])||!Number.isFinite(n)||Math.abs(n)>32767)throw Error('The cloth moved too far to keep this fit.')
     view.setInt16(i*2,n,true)
   }
   let binary=''

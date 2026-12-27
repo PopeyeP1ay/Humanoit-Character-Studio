@@ -71,7 +71,12 @@ test('the retired surface route cannot install or expose old palettes and masks'
 test('official faces and illustrated starters have distinct portraits in the web build without a private pack',async()=>{
   const {starter}=await import('../../src/content/starter.js')
   const {facePackages}=await import('../../src/content/character-library.js')
-  const portraits=[...starter.faces,...facePackages].map(item=>'thumbs/faces/'+item.id+'.webp')
+  // Male and Female presets are drawn on the user's own machine. A picture of the
+  // licensed head must not be shipped.
+  const {facePresets}=await import('../../src/content/face-presets.js'),drawn=new Set(facePresets.map(f=>f.id))
+  const listed=(await readFile('services/web-assets.txt','utf8')).split(/\r?\n/)
+  for(const id of drawn)assert.ok(!listed.includes('thumbs/faces/'+id+'.webp'),id)
+  const portraits=[...starter.faces.filter(f=>!drawn.has(f.id)),...facePackages].map(item=>'thumbs/faces/'+item.id+'.webp')
   for(const body of starter.bodies)if(body.thumb)portraits.push(body.thumb.replace(/^\.\//,''))
   const assets=(await readFile('services/web-assets.txt','utf8')).split(/\r?\n/)
   const images=new Set()

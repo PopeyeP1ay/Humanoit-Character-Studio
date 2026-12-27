@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {obj} from '../../src/studio/rig-export.js'
-import {garmentBinder,importBinder,refineExportSurface,compactGarment,garmentMaterials,garmentCoverage} from '../../src/clothing/export.js'
+import {armRegions,strayPatches,sewnPieces,garmentBinder,importBinder,refineExportSurface,compactGarment,garmentMaterials,garmentCoverage} from '../../src/clothing/export.js'
 import {createGarmentMaterial,garmentUniforms} from '../../src/clothing/shader.js'
 import {createPatch} from '../../src/dynamics/refine.js'
 
@@ -190,4 +190,23 @@ test('portable materials carry tiled weave and normal textures without changing 
     live.dispose()
   }
   materials.dispose()
+})
+
+test('a patch of sleeve beside the hip follows the arm, and a real shoulder seam stays',()=>{
+  // A strip from the chest (0) down the arm (1), with a patch that lies closer to the hip.
+  const n=30,at=[],index=[],labels=[]
+  for(let i=0;i<n;i++)for(const x of [0,.02]){at.push(x,i*.02,0);labels.push(i<10?0:i>=20&&i<24?0:1)}
+  for(let i=0;i<n-1;i++)index.push(2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2)
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(at,3));g.setIndex(index)
+  const moved=strayPatches(g,Uint8Array.from(labels))
+  assert.deepEqual([...moved.keys()].sort((a,b)=>a-b),[40,41,42,43,44,45,46,47]);assert.ok([...moved.values()].every(v=>v===1))
+  assert.deepEqual([...armRegions({jointNames:['root','upperarm_l','hand_l','upperarm_r','thigh_l'],parents:[-1,0,1,0,0]})],[0,1,1,2,0])
+  // A cuff on its own: half of it lies against the hip.
+  const cuff=Uint8Array.from({length:2*n},(_,i)=>i<24?0:5)
+  assert.equal(strayPatches(g,cuff).size,24)
+  // One loose thread of a hem beside the hand.
+  const loose=new T.BufferGeometry();loose.setAttribute('position',new T.Float32BufferAttribute([...at,3,0,0,3,1,0,3,0,1],3));loose.setIndex([...index,60,61,62])
+  const sewn=sewnPieces(loose);assert.deepEqual(sewn.points,[60,61,62]);assert.deepEqual(sewn.cloth,index)
+  // The upper sleeve keeps its shoulder.
+  assert.equal(strayPatches(g,cuff.map(v=>v&3)).size,0)
 })

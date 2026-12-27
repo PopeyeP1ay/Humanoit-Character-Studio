@@ -61,7 +61,7 @@ function boundaries(pattern){
 // Ear clipping provides an initial constrained triangulation of arbitrary
 // concave outlines. Insert triangular lattice points, legalizing only interior
 // edges. A boundary half-edge has no reverse and can never be flipped.
-function triangulate(points,spacing,pins,marks){
+function triangulate(points,spacing,pins,marks,tidy){
   const boundary=points.length
   if(boundary>10000)limit()
   const half=new Map()
@@ -197,6 +197,9 @@ function triangulate(points,spacing,pins,marks){
       if(clear(p))place(p)
     }
   }
+  // Each insertion legalizes a bounded neighbourhood. Finish the rest at
+  // once. Older cuts keep their triangles, which saved drapes depend on.
+  if(tidy)for(let i=0;i<3;i++)improve([...half.keys()])
   const indices=[]
   for(const [e,c] of half){
     const a=e>>>16,b=e&65535
@@ -237,7 +240,7 @@ export function meshPattern(pattern,options={}){
     }
     const boundary=points.length
     const pinned=pattern.pins.filter(p=>p.panel===panel.id),marks=tackPoints.filter(p=>p.panel===panel.id)
-    const tri=triangulate(points,panelSpacing(pattern,panel),pinned,marks)
+    const tri=triangulate(points,panelSpacing(pattern,panel),pinned,marks,!!pattern.tailor)
     if(points.length+offset>64000)limit()
     if(gathers.length)draft.push(...points)
     pinned.forEach((_,i)=>pins.add(offset+tri.ids[i]))

@@ -88,7 +88,7 @@ export function restQueue({instances,allowed,busy,solve,redraw,failed,status}){
     // Dynamic may be preparing its first frame without rendering just yet.
     const watch=setInterval(()=>{if(active===job&&(!current()||!snapshot.valid())){stop();schedule()}},100)
     try{
-      snapshot=instance.bakeInput()
+      snapshot=(instance.restInput??instance.bakeInput)()
       status?.()
       const signal=job.controller.signal
       const result=await solve(item,snapshot,signal)

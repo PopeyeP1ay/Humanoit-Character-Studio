@@ -10,13 +10,14 @@ import {catalog} from '../../src/app/project-catalog.js'
 import {donorsFor} from '../../src/app/studio-presets.js'
 import {labelOf,normalizeProject} from '../../src/app/storage.js'
 
-test('Studio offers Petite and Anime, defaults to Petite, and uses base designs for blending',async()=>{
+test('Studio offers Petite, Anime and Amos, defaults to Petite, and uses base designs for blending',async()=>{
   const cards=await catalog('templates')
-  assert.deepEqual(cards.map(row=>row.name),['Petite','Anime'])
+  assert.deepEqual(cards.map(row=>row.name),['Petite','Anime','Amos Thorne'])
   assert.equal(cards[1].thumb,'./thumbs/bodies/anime.webp')
   assert.equal(project().name,'Petite 01')
   assert.equal(labelOf('asian'),'Petite')
-  assert.deepEqual(order,['asian','anime'])
+  assert.equal(cards[2].thumb,'./thumbs/bodies/amos.webp')
+  assert.deepEqual(order,['asian','anime','amos'])
   assert.equal(presets.anime,presets.asian)
   assert.equal(designControls.anime,designControls.asian)
   assert.deepEqual(Object.keys(presets),order)

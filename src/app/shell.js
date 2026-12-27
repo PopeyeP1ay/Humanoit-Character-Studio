@@ -1,9 +1,11 @@
 import {hasClothing} from '../clothing/visibility.js'
 import {presetThumbnail as thumbnail} from './project-catalog.js'
 import {viewportProperties} from './viewport-properties.js'
-import {editorFrame,sections,tabs} from './frame.js'
+import {editorFrame,sections} from './frame.js'
+import {locate,workspaces} from './workspaces.js'
+import {outliner} from './scene-studio/outliner.js'
+import {scenePanel,transformBar} from './scene-studio/panel.js'
 import {projectBar} from './nixie/project-bar.js'
-import {coffeeButton} from './nixie/coffee.js'
 import {isRigged,blocksRigEdit,lockMessage} from '../rig/schema.js'
 import {lockedPanel,rigPanel} from './rig-panel.js'
 import {eyePanel} from './eye-panel.js'
@@ -22,8 +24,8 @@ import {bodyParams,bodyBlend,customBody,surveyPanel,bodyPhysics} from './body-pa
 import {partsPanel,posePanel,stylePanel} from './parts.js'
 import {advancedCharacter} from './advanced-character.js'
 import {headPanel} from './face-panel.js'
-import {startPrecision} from './precision-panel.js'
 import './studio-pro.css'
+import './theme.css'
 export function pages(ctx){
   const epic=ctx.s.engine==='epic'
   return {
@@ -34,8 +36,9 @@ export function pages(ctx){
     Hands:['Shape','Pose','Measure'],Feet:['Shape','Pose','Measure'],
     Style:epic?['Skin','Makeup','Materials','Textures','Scene']:['Skin','Scene'],
     Clothing:epic?['Outfit','Library']:['Outfit'],
-    Dynamics:['Load','Ring','Probe','Material'],Animation:['Play','Live Motion','MoCap','Scene Studio','Library','Voice','Contacts','Bake'],
-    Pose:epic?['Preview','Posture','Motion','Skeleton','Rigging']:['Preview','Skeleton']
+    Dynamics:['Load','Ring','Probe','Material'],Animation:['Play','MoCap','Live Motion','Library','Voice','Contacts','Bake'],
+    Pose:epic?['Preview','Posture','Motion','Skeleton','Rigging']:['Preview','Skeleton'],
+    ...(epic?{Scene:['Objects']}:{}),Export:['Export']
   }
 }
 export {thumbnail}
@@ -55,39 +58,13 @@ export function shell(ctx){
     try{localStorage.setItem('popeye.workspace',useStudio?'studio':'classic')}catch{}
     applyLayout()
   },'Columns2','secondary popeye-layout','Switch between Humanoit and original panel arrangement')
-  const hairStudio=button('Hair Studio',()=>{
-    if(ctx.loading||ctx.s.engine!=='epic')return
-    ctx.openHairGenerator=true
-    ctx.switchTab('Hair',false,'Hairstyle')
-  },'Scissors','secondary popeye-hair','Open hairstyle generation and reference fitting')
+  const tree=outliner(ctx)
+  ctx.graphics=()=>inspector.select(viewportProperties(ctx),{reveal:true})
   const undo=tool('Undo2','Undo (⌘Z)',()=>ctx.travel(-1))
   const redo=tool('Redo2','Redo (⇧⌘Z)',()=>ctx.travel(1))
   const save=tool('Save','Save project (⌘S)',()=>ctx.files.save(),'top-save')
   const help=tool('CircleHelp','Shortcuts and help',()=>ctx.help(),'top-help')
-  const exp=button('Export',()=>ctx.exportMenu(),'Download','primary export')
-  const referenceStudio=button('Face Studio',()=>{
-    if(ctx.loading||ctx.s.engine!=='epic')return
-    startPrecision(ctx,'Reference')
-    ctx.switchTab('Face',false,'Precision')
-  },'ScanFace','secondary pro-face-shortcut','Open photo-to-face fitting and reference tools')
-  const physicsStudio=button('Physics',()=>{
-    if(ctx.loading||ctx.s.engine!=='epic')return
-    ctx.switchTab('Body',true,'Physics')
-  },'Activity','secondary cc-physics-shortcut','Open breast and glute physics settings')
-  const playStudio=button('Play',()=>{
-    if(ctx.loading||ctx.s.engine!=='epic')return
-    ctx.switchTab('Animation',true,'Play')
-  },'Play','secondary cc-play-shortcut','Open live character physics tests')
-  const liveStudio=button('Live Motion',()=>{
-    if(ctx.loading||ctx.s.engine!=='epic')return
-    ctx.switchTab('Animation',true,'Live Motion')
-  },'Camera','secondary live-motion-shortcut','Open Live Motion for face and head tracking')
-  const mocapStudio=button('MoCap',()=>{
-    if(ctx.loading||ctx.s.engine!=='epic')return
-    ctx.switchTab('Animation',true,'MoCap')
-  },'Video','secondary mocap-shortcut','Open RGB Motion Capture')
-  const graphics=button('Graphics',()=>inspector.select(viewportProperties(ctx),{reveal:true}),'Monitor','secondary pro-graphics-shortcut')
-  projects.root.append(div('main-actions',layoutButton,referenceStudio,hairStudio,physicsStudio,playStudio,liveStudio,mocapStudio,graphics,undo,redo,span('vline'),save,help,exp,coffeeButton()))
+  projects.root.append(div('main-actions',layoutButton,undo,redo,span('vline'),save,help))
   header.replaceChildren(projects.root,ribbon)
   const host=div('canvas-host');host.id='view'
   const drawer=tool('PanelLeft','Toggle character editor',()=>ctx.drawer('gallery'),'puck')
@@ -106,6 +83,30 @@ export function shell(ctx){
   presetPane.prepend(presetTitle)
   // Browsing presets leaves the current preview and tool bindings intact.
   let browsing=false
+  const lastSub=new Map(),lastPage=new Map()
+  const place=()=>locate(ctx.tab,ctx.sub)
+  const pagesOf=workspace=>{
+    const all=pages(ctx)
+    return workspace.pages.filter(p=>p.tab==='Presets'||all[p.tab]?.some(sub=>!p.subs||p.subs.includes(sub)))
+  }
+  function openPage(page){
+    if(ctx.loading)return
+    if(page.tab==='Presets')return showTool(true)
+    if(page===place().page&&(browsing||gallery.classList.contains('collapsed')))return showTool()
+    if(page===place().page)return
+    const list=pages(ctx)[page.tab].filter(sub=>!page.subs||page.subs.includes(sub)),remembered=lastSub.get(page.id)
+    ctx.switchTab(page.tab,!workspaces[0].pages.includes(page),list.includes(remembered)?remembered:list[0])
+  }
+  const switcher=attr(div('workspace-tabs'),{role:'group','aria-label':'Workspaces'})
+  for(const workspace of workspaces){
+    const btn=button(workspace.id,()=>{
+      if(ctx.loading||place().workspace===workspace)return
+      const list=pagesOf(workspace).filter(p=>p.tab!=='Presets')
+      openPage(list.includes(lastPage.get(workspace.id))?lastPage.get(workspace.id):list[0])
+    },workspace.icon,'workspace-tab')
+    btn.dataset.workspace=workspace.id
+    switcher.append(btn)
+  }
   function showTool(presets=false){
     browsing=presets
     gallery.classList.remove('collapsed')
@@ -116,11 +117,19 @@ export function shell(ctx){
   }
   function syncTool(){
     const studio=root.classList.contains('popeye-workspace')
-    presetPane.hidden=!studio&&!browsing
+    presetPane.hidden=studio?place().workspace.id!=='Character':!browsing
+    dock.classList.toggle('with-presets',!presetPane.hidden)
     editor.hidden=!studio&&browsing
     const title=!studio&&browsing?presetTitle:$('.rail-title',editor)
     if(title)$('.library-actions',title).append(collapse)
-    for(const btn of nav.children)pressed(btn,btn.dataset.id===(browsing?'Presets':ctx.tab))
+    const {workspace,page}=place()
+    root.dataset.place=workspace.id
+    for(const btn of nav.children)pressed(btn,browsing?btn.dataset.id==='Presets':btn.dataset.id===page.id)
+    for(const btn of switcher.children){
+      const own=workspaces.find(w=>w.id===btn.dataset.workspace)
+      btn.hidden=!pagesOf(own).some(p=>p.tab!=='Presets')
+      pressed(btn,own===workspace)
+    }
   }
   const props=tool('PanelRight','Toggle inspector',()=>ctx.drawer('inspector'),'puck right-open')
   const rack=div('stage-left floating',drawer)
@@ -132,7 +141,7 @@ export function shell(ctx){
   hairBox.setAttribute('aria-label','Show hair')
   const fullscreen=tool('Maximize','Maximize viewport (Tab)',()=>ctx.maximize(),'puck')
   const camera=tool('Camera','Capture PNG',()=>ctx.capture(),'puck snap')
-  const settings=tool('Settings','Viewport settings',()=>inspector.select(viewportProperties(ctx),{reveal:true}),'puck settings')
+  const settings=tool('Settings','Graphics and viewport settings',()=>ctx.graphics(),'puck settings')
   const diagnostics=previewDiagnostics(ctx)
   const top=div('stage-top pg-scene-head',rack,div('stage-right',hair,cloth,ctx.eyes.quick,diagnostics.toggle,settings,camera,fullscreen,props))
   const gizmo=navigation(ctx)
@@ -141,7 +150,8 @@ export function shell(ctx){
   const status=div('stage-status')
   const toast=attr(div('toast'),{role:'status','aria-live':'polite'})
   const busy=div('busy');busy.hidden=true
-  const viewport=div('viewport',host,gizmo.root,comparison,quick,status,diagnostics.panel,toast,busy)
+  const transforms=transformBar(ctx)
+  const viewport=div('viewport',host,transforms,gizmo.root,comparison,quick,status,diagnostics.panel,toast,busy)
   stage.append(top,viewport)
   const preview=previewToolbar(ctx,stage,viewport,host,rack)
   const {finder,references,bar}=preview
@@ -151,18 +161,22 @@ export function shell(ctx){
   function applyLayout(){
     const enabled=wide.matches&&useStudio
     root.classList.toggle('popeye-workspace',enabled)
-    ribbon.hidden=!enabled
     drawer.replaceChildren(icon(enabled?'PanelRight':'PanelLeft'))
     props.replaceChildren(icon(enabled?'PanelLeft':'PanelRight'))
     layoutButton.disabled=!wide.matches
     pressed(layoutButton,enabled)
     layoutButton.title=enabled?'Switch to classic layout':'Switch to Humanoit workspace (wide screen)'
     if(enabled){
-      ribbon.replaceChildren(span('popeye-workspace-label','WORKSPACE'),nav)
-      dock.append(presetPane,inspector.root)
+      // One header row. The pages of a workspace sit beside the controls they open.
+      $('.pg-app-actions',projects.root).before(switcher)
+      ribbon.replaceChildren()
+      gallery.after(nav)
+      dock.append(tree.root,presetPane,inspector.root)
       layout.prepend(dock)
     }else{
+      ribbon.replaceChildren(switcher)
       gallery.prepend(nav,presetPane)
+      inspector.root.prepend(tree.root)
       inspectorGrip.after(inspector.root)
       dock.remove()
     }
@@ -175,16 +189,14 @@ export function shell(ctx){
     pressed(props,inspector.root.offsetWidth>0)
   }).observe(stage)
   function tabsUI(){
-    if(nav.dataset.engine===ctx.s.engine){
+    const {workspace}=place(),key=ctx.s.engine+' '+workspace.id
+    if(nav.dataset.key===key){
       syncTool()
       $('[aria-pressed=true]',nav)?.scrollIntoView({block:'nearest'})
       return
     }
-    nav.dataset.engine=ctx.s.engine
-    sections(nav,ctx.s.engine,tab=>{
-      if(tab==='Presets'||tab===ctx.tab&&(browsing||gallery.classList.contains('collapsed')))showTool(tab==='Presets')
-      else ctx.switchTab(tab)
-    })
+    nav.dataset.key=key
+    sections(nav,pagesOf(workspace),openPage)
     syncTool()
     $('[aria-pressed=true]',nav)?.scrollIntoView({block:'nearest'})
   }
@@ -203,7 +215,10 @@ export function shell(ctx){
     ctx.watchers=[];ctx.blendDrag=null;ctx.pickRegion=null
     const list=pages(ctx)[ctx.tab]
     if(!list.includes(ctx.sub))ctx.sub=list[0]
-    const heading=h('h2','',icon(tabs.find(t=>t[0]===ctx.tab)[1],15),ctx.tab)
+    const {workspace,page}=place(),shown=list.filter(sub=>!page.subs||page.subs.includes(sub))
+    lastSub.set(page.id,ctx.sub);lastPage.set(workspace.id,page)
+    tabsUI()
+    const heading=h('h2','',icon(page.icon,15),page.label)
     const scope=ctx.tab==='Hair'?ctx.sub:ctx.tab
     const reset=button('Reset '+scope,()=>ctx.resetPart(),'RotateCcw','link reset-tab')
     const title=div('rail-title pg-panel-chrome',heading,div('library-actions',reset))
@@ -223,18 +238,18 @@ export function shell(ctx){
       reset.title='Restore '+scope+' to '+ctx.resetLabel
       all.title='Restore the whole project to '+ctx.resetLabel+' · Undo to reverse'
     })
-    const switcher=list.length>1&&choose(ctx.tab+' tools',list,ctx.sub,key=>ctx.switchSub(key),'subtabs'+(list.length>5?' dense':''))
+    const subtabs=shown.length>1&&choose(page.label+' tools',shown,ctx.sub,key=>ctx.switchSub(key),'subtabs'+(shown.length>5?' dense':''))
     const fields=div('fields')
     const bodyTools={Params:bodyParams,Advanced:advancedCharacter,Physics:bodyPhysics,Blend:bodyBlend,Measure:surveyPanel,Sculpt:customBody}
-    const fn={Dynamics:()=>ctx.dynamics.panel(),Animation:()=>ctx.motion.panel(),Body:bodyTools[ctx.sub],Face:headPanel,Eyes:eyePanel,Hair:stylePanel,Hands:partsPanel,Feet:partsPanel,Pose:posePanel,Style:stylePanel,Clothing:stylePanel}[ctx.tab]
+    const fn={Scene:scenePanel,Export:()=>ctx.exportPanel(),Dynamics:()=>ctx.dynamics.panel(),Animation:()=>ctx.motion.panel(),Body:bodyTools[ctx.sub],Face:headPanel,Eyes:eyePanel,Hair:stylePanel,Hands:partsPanel,Feet:partsPanel,Pose:posePanel,Style:stylePanel,Clothing:stylePanel}[ctx.tab]
     const rigPage=ctx.tab==='Pose'&&ctx.sub==='Rigging'
     const locked=blocksRigEdit(ctx.s,ctx.tab,ctx.sub)
-    reset.hidden=ctx.tab==='Animation'||rigPage||isRigged(ctx.s)&&['Body','Eyes','Face','Hands','Feet'].includes(ctx.tab)
+    reset.hidden=['Animation','Scene','Export'].includes(ctx.tab)||rigPage||isRigged(ctx.s)&&['Body','Eyes','Face','Hands','Feet'].includes(ctx.tab)
     fields.append(locked?lockedPanel(ctx):rigPage?rigPanel(ctx):fn(ctx))
     bindSkinFields(fields)
     bindColors(fields)
     const search=filterFields(ctx,fields,keep)
-    const controls=(switcher||search)&&div('switcher',switcher,search)
+    const controls=(subtabs||search)&&div('switcher',subtabs,search)
     editor.replaceChildren(title,checkpoint,...(controls?[controls]:[]),fields)
     syncTool()
     const footer=div('rail-footer')
@@ -243,6 +258,8 @@ export function shell(ctx){
       footer.append(span('footer-label',icon('PersonStanding',16),'Pose'),pose)
     }else if(ctx.tab==='Eyes'){
       footer.append(button('Frame both eyes',()=>ctx.focus('eyes',true,'both'),'Focus','secondary fill'))
+    }else if(ctx.tab==='Scene'){
+      footer.append(button('Frame selection',()=>ctx.cast.frame(),'Focus','secondary fill'))
     }else{
       const crop=['Face','Hair'].includes(ctx.tab)?'head':ctx.tab==='Hands'?'hands':ctx.tab==='Feet'?'feet':'full'
       footer.append(button(crop==='full'?'Fit body':'Focus '+crops[crop].toLowerCase(),()=>ctx.focus(crop),'Focus','secondary fill'))
@@ -276,7 +293,7 @@ export function shell(ctx){
         presetsFor(ctx.s.engine).map(k=>({id:k,label:labelOf(k)}))
       for(const {id,label,img,saved} of list){
         if(ctx.query&&!label.toLowerCase().includes(ctx.query.toLowerCase())&&!id.toLowerCase().includes(ctx.query.toLowerCase()))continue
-        const pic=div('preset-picture',span('tick-mark',icon('Check',12)))
+        const pic=div('preset-picture',icon('PersonStanding',30),span('tick-mark',icon('Check',12)))
         const preview=saved?img:thumbnail(id,ctx.s.engine)
         if(preview){
           const photo=attr(h('img'),{alt:'',loading:'lazy',draggable:false})
@@ -323,12 +340,10 @@ export function shell(ctx){
     props.classList.toggle('has-selection',!!inspector.selection)
     props.title=inspector.selection?'Properties · '+inspector.selection.title:'Toggle inspector'
     projects.update()
-    referenceStudio.disabled=ctx.s.engine!=='epic'||isRigged(ctx.s)
+    tree.refresh()
     undo.disabled=!ctx.undo.length&&!ctx.pending
     redo.disabled=!ctx.redo.length
     ctx.eyes.quick.hidden=ctx.s.engine!=='epic'
-    hairStudio.hidden=referenceStudio.hidden=physicsStudio.hidden=playStudio.hidden=liveStudio.hidden=ctx.s.engine!=='epic'
-    physicsStudio.disabled=ctx.loading||isRigged(ctx.s)
     const {look}=ctx.s
     hair.hidden=ctx.s.engine!=='epic'||!!ctx.hairPreview
     const covered=look.clothing!==false&&look.head&&look.head!=='none'

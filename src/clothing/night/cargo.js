@@ -9,7 +9,7 @@ const denim=(name,color)=>({name,fabric:'denim',color,
 export const regions={
   whole:{...denim('Washed denim','#383b3c'),fit:{length:100,ease:0}},
   waistband:denim('Waistband and loops','#323537'),
-  pockets:denim('Patch pockets','#393c3e'),
+  pockets:{...denim('Patch pockets','#393c3e'),fit:{height:100}},
   seams:denim('Rolled edges','#4b4d4c'),
   stitches:{name:'Topstitch',fabric:'woven',color:'#948f84'},
   straps:{name:'Webbing',fabric:'leather',color:'#181a1b',material:{roughness:.61}},
@@ -170,7 +170,7 @@ export function cut(b,body,frame,item){
     }
     section('seams',68,4,(u,v)=>P(2*u,hem(2*u)+1.6*sin(v*PI),1.3-3.85*v))
     for(const h of [13,3])welt(86,(u,q,l)=>P(2*u,hem(2*u)-h+q,l),2.3,1.8)
-    cargoPockets({b,P,section,button,welt,sign,mm:waist.mm,ease:max(0,min(36,ease))})
+    if(item.regions.pockets.fit?.height!==0)cargoPockets({b,P,section,button,welt,sign,mm:waist.mm,ease:max(0,min(36,ease))})
     // Return the scooped hip opening into the shadowed pocket bag.
     const turn=section('pockets',32,4,(x,v)=>roll(x,-2.45-.91*sin(PI*v),2.87-4.7*v))
     for(const [j,line] of turn.entries())for(const v of line)b.occlusion[v.id]=.38+.14*j

@@ -122,6 +122,7 @@ leg-widths.json
 *.WEBP
 *.dng
 *.DNG
+!/public/thumbs/bodies/amos.webp
 !/public/humanoit.png
 !/public/humanoit-favicon.png
 !/public/hair-bust/lime-back.png
@@ -140,6 +141,10 @@ leg-widths.json
 !/public/thumbs/momentum-power.jpg
 !/public/thumbs/momentum-soft.jpg
 !/public/thumbs/momentum-statuesque.jpg
+
+# Local backups and one-off patch scripts
+/Humanoit-Backups/
+/patch-scene-*.mjs
 
 # Locally installed character pack and native research outputs
 /public/dna/

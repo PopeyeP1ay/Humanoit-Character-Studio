@@ -7,6 +7,10 @@ This index supplements [LICENSES.md](LICENSES.md) and the [shipped credits](publ
 | Original Humanoit | [MIT](LICENSE) and [authors](AUTHORS) | Preserve the copyright and permission notice for covered materials. |
 | NixieFX UI | [Scoped MIT grant](public/licenses/NixieFX.txt) | Includes specified controls and styles. Other product assets and branding have separate terms. |
 | GroomLab curl mathematics | [Apache 2.0](public/licenses/GroomLab-LICENSE.txt) · [NOTICE and changes](public/licenses/GroomLab-NOTICE.txt) | Nick Rutlinh. The JavaScript adaptation is credited in src/hair-studio/lock-curl.js. |
+| mesh-2-hair | [MIT and revision](public/licenses/Mesh2Hair.txt) | VibeGameEngine. Only the conversion stages are included. The example heads are not. |
+| InstantHMR and RGB MoCap Live | [Licenses and revisions](public/licenses/InstantHMR.txt) | Mohamed Adjel, Kahina Chalabi, Vincent Bonnet and the RGB MoCap contributors. Input and output conventions are rewritten in JavaScript. The model files are downloaded by the user under the SAM License and are not included. |
+| ONNX Runtime Web 1.31.1 | [MIT](public/licenses/Dependencies.txt) | Microsoft Corporation. |
+| FashionCraft | [MIT and revision](public/licenses/FashionCraft.txt) | erythrofr, Ricardo Rivadeneira and contributors. Only garment block proportions are adapted. The program is not included. |
 | AnyHair | [Apache 2.0](public/hair-solver/LICENSE) · [DSH Studio NOTICE](public/hair-solver/NOTICE.txt) | Keep worker modifications and native notices with the solver and applicable exports. |
 | Separable SSS | [Original terms and required credits](public/licenses/SeparableSSS.txt) | Preserve the source header and required binary acknowledgment. |
 | MediaPipe Tasks Vision | [Apache 2.0, model sources and digests](public/licenses/MediaPipe.txt) · [Native notices](public/licenses/Native-Web.txt) | Runtime, face and pose model distributions are distinct. Check the exact downloads for permitted uses. |

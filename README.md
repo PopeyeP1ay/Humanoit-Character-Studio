@@ -12,25 +12,86 @@ HUMANOIT is a browser-based 3D character editor. The upstream project provides t
 
 [Download the full 19-second demo (MP4, 8.4 MB)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4)
 
-The **2.9** interface label describes the fork’s experimental feature series. The Git tag identifies a release and the version in package.json identifies the underlying editor package. Use the exact Git commit when reporting a problem.
+The **3.0** interface label describes the fork’s experimental feature series. The Git tag identifies a release and the version in package.json identifies the underlying editor package. Use the exact Git commit when reporting a problem.
+
+## What is new in 3.0
+
+- **Amos Thorne**, a ready-to-play main character next to Petite and Anime. One click loads his clothes, beard, cigarette, smoke and animation.
+- **Scene** holds several characters and imported GLB props together, with a timeline and a different motion for each character.
+- **Physics** between characters and furniture. Pull hands, head or hips, sit a character down, press soft skin and put a prop in the mouth. Automatic or manual settings.
+- **MoCap** turns an imported or recorded video into an editable performance. **Live Motion** uses the webcam.
+- **Clothing** drafts garments to measure and sews them on the body.
+- **Hair** converts a 3D hair mesh to editable strands and adds a beard and mustache.
+- **Expressions and motions**: tongue controls, face presets, looping motions and full face and body tests.
+
+See the [changelog](CHANGELOG.md) for details and [test limitations](TESTING.md) before relying on a workflow. Everything here is experimental.
+
+## What you need
+
+| | Requirement |
+| --- | --- |
+| Computer | Windows 10 or later (x64), macOS 14 or later, or Linux with glibc 2.27 or later |
+| Browser | A current Chrome or Edge with hardware acceleration. The optional RGB MoCap tracker needs WebGPU |
+| Node.js | [Node.js 24 LTS with npm](https://nodejs.org/). Version 22.12 is the minimum |
+| Internet | For the first installation and for downloads you choose. The editor then runs on your computer |
+| Optional | A webcam for Live Motion |
+
+You do not need Python, Blender or a compiler for the normal setup. Companion prepares its own private tools if they are missing.
+
+## Install
+
+**Windows**
+
+1. Choose **Code → Download ZIP** on this page and extract it to a new writable folder. Do not overwrite a working installation.
+2. Run **Install-and-Start.bat**. It installs the dependencies and opens the editor.
+3. Next time run **humanoit.bat**. Press Ctrl+C in its window to stop.
+
+**macOS, Linux or Git**
+
+```sh
+git clone https://github.com/PopeyeP1ay/Humanoit-Character-Studio.git
+cd Humanoit-Character-Studio
+npm ci
+npm run dev
+```
+
+Open [the local editor](http://localhost:5848/editor) if it does not open by itself. Verify the local address before approving Companion.
+
+**First launch:** the character models are not in this repository. On the first screen choose **Set up packages**, review the terms and choose **Download**. Later you find the same page under **Settings → Integrations → Packages**. See [first launch](docs/editor.md#first-launch).
+
+**Update:** download the new ZIP to a new folder, or run `git pull` and then `npm ci`. Save your projects first. To keep data in a custom location set `HUMANOIT_HOME` or put an absolute path in `humanoit-home.local`. Keep that file private.
+
+The older [2.9 preview for Windows](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/tag/v2.9.0-preview.2) stays available. It does not include the 3.0 features.
+
+## What is downloaded and why it is not in Git
+
+| What | Size | How you get it |
+| --- | --- | --- |
+| JavaScript dependencies (Three.js, Vite, MediaPipe, ONNX Runtime and others) | Listed in [package-lock.json](package-lock.json) | `npm ci` or Install-and-Start.bat |
+| Character body, head, rig and textures, photo landmarks and anatomy | Up to about 186 MB | **Set up packages** on the first screen |
+| RGB MoCap tracker, standard | 142 MB | Optional, in Packages |
+| RGB MoCap tracker, high accuracy | 129 MB | Optional, in Packages. **Noncommercial use only** |
+| Portrait hair generator | See its terms | Optional, in Packages. **Internal noncommercial research only** |
+
+Models and textures belong to their publishers. Many may not be redistributed, so each user downloads them after reviewing the terms. Please do not add them, your projects or `node_modules` to a pull request. The [package guide](docs/packages.md) lists every source.
 
 ## Explore the editor
 
-- **Play** lets you test movement, physics, cameras and local scene props. In the keyboard sandbox, use W A S D to walk, Shift to run, Space to jump and V to change cameras. Stop restores the authored pose and camera.
-- **Live Motion** uses a compatible Creator character and a webcam. Choose Start camera, grant permission and calibrate a neutral face. Head movement, expressions and optional body tracking are experimental. Supported rigs expose manual tongue adjustments. Individual finger tracking and automatic tongue recognition are not advertised.
-- Tracking runs locally in the browser. The camera request does not include audio. Stop the camera or leave Live Motion to release it. A tracking cap of 60 Hz is an upper limit. Device, scene and camera performance determine the actual rate.
+- **Play** lets you test movement, physics, cameras and local scene props. Use W A S D to walk, Shift to run, Space to jump and V to change cameras. Stop restores the authored pose and camera.
+- **Live Motion** uses a compatible Creator character and a webcam. Choose Start camera, grant permission and calibrate a neutral face. Automatic tongue recognition is not advertised.
+- Tracking runs locally in the browser. The camera request does not include audio. Stop the camera or leave Live Motion to release it.
 - Third-party integrations and optional network services have their own data flows. Review permissions and [Companion setup](docs/companion.md) before connecting them.
 
-## Windows quick start
+## Develop
 
-1. Install [Node.js 24 LTS with npm](https://nodejs.org/). Use Node 22.12 or later.
-2. Extract the [Windows preview ZIP](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-2.9.0-preview.2-Windows.zip) to a new writable folder. Do not overwrite a working installation.
-3. Run **Install-and-Start.bat**. Internet access is required to install dependencies. The editor and Companion share one console. Your browser opens when both are ready.
-4. For subsequent launches run **humanoit.bat**. Press Ctrl+C to stop the services started by this launcher.
+```sh
+npm run test:public              # tests that need no private character files
+npm run build:web                # web build
+npm run licenses:check
+npm run packages:audit -- --source-only
+```
 
-For a custom data location set HUMANOIT_HOME or place an absolute directory path in humanoit-home.local. Keep that file private. For a source checkout run npm ci and then use the launcher.
-
-Open [the local editor](http://localhost:5848/editor). Verify the local address before approving Companion. Use **Settings → Integrations → Packages** to review available packages, terms and installation options. Obtain only materials you are authorized to use. See [first launch](docs/editor.md#first-launch) and the [package guide](docs/packages.md).
+Start with [DEVELOPMENT.md](DEVELOPMENT.md) and [CONTRIBUTING.md](CONTRIBUTING.md). `npm test` also runs tests that need the installed character files.
 
 ## Licensing and contributions
 

@@ -6,6 +6,8 @@ import {FaceLandmarker} from '@mediapipe/tasks-vision'
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
 import {modelBytes} from './package-install.js'
+import {bodyTracker,estimated} from './mocap/instant.js'
+import {engineChoices,saveEngine,savedEngine} from './mocap/engines.js'
 import {facialMapping,scoreMap,smoothScores} from './play-face-map.js'
 import {h,div,span,row,select,toggle,button,info} from './ui.js'
 
@@ -18,7 +20,8 @@ export function playFaceCapture(){
     if(take?.frames.length>1)take.save({frames:take.frames,length:take.frames.length/30,fps:30,body:take.body,face:true,head:true})
   }
   const head=headTracker(),tongue={}
-  const body={enabled:false,time:-Infinity,points:null,swap:false}
+  const body={enabled:false,engine:savedEngine(),metric:false,time:-Infinity,points:null,swap:false}
+  let instant,tracker,instantBusy=false,instantFrame=-1,poses=0,poseRate=0,poseStart=0
   let poseModel,poseBusy=false,poseDue=0,poseFrame=-1
   let pending=false,cancelInit,sampleTime=0,meterStart=0,measured=0,count=0
   let headEnabled=true,headGain=1,previous=0
@@ -28,6 +31,7 @@ export function playFaceCapture(){
   function stop(message='Camera off'){
     finishTake()
     head.reset();previous=0
+    instant?.close();instant=tracker=null;instantBusy=false;instantFrame=-1;poses=poseRate=poseStart=0
     poseModel?.close();poseModel=null;poseBusy=false;poseDue=0;poseFrame=-1
     body.points=null;body.time=-Infinity
     ++serial;active=busy=false;stopTracks(stream);stream=null;video.pause();video.srcObject=null
@@ -35,28 +39,36 @@ export function playFaceCapture(){
   }
   async function start(allowed){
     stop();const token=serial;busy=true;status='Loading verified face model…'
-    let pendingModel,pendingStream,pendingPose
+    let pendingModel,pendingStream,pendingPose,pendingInstant
     try{
       if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access requires localhost or HTTPS and a supported browser.')
       const bytes=await modelBytes('face');if(token!==serial||!allowed())return
       pendingModel=await detector(bytes,token)
       if(token!==serial||!allowed())return
       if(body.enabled){
-        status='Loading verified pose model…'
-        const poseBytes=await modelBytes('pose')
-        if(token!==serial||!allowed())return
-        pendingPose=await detector(poseBytes,token,true)
+        // Only the chosen tracker is loaded. They never run together.
+        if(body.engine!=='landmarks'){
+          status='Starting RGB MoCap…'
+          try{pendingInstant=await(await import('./mocap/instant-client.js')).openInstant(undefined,{model:body.engine})}catch(error){
+            throw error.name==='AbortError'?Error('RGB MoCap is not installed. Start again to download it, or choose MediaPipe.'):error
+          }
+        }else{
+          status='Loading verified pose model…'
+          const poseBytes=await modelBytes('pose')
+          if(token!==serial||!allowed())return
+          pendingPose=await detector(poseBytes,token,true)
+        }
         if(token!==serial||!allowed())return
       }
       status='Waiting for camera permission…'
       pendingStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:resolution},height:{ideal:resolution===640?480:resolution*9/16},frameRate:{ideal:60,max:60},...(device?{deviceId:{exact:device}}:{})}})
       if(token!==serial||!allowed())return
-      poseModel=pendingPose;pendingPose=null
+      poseModel=pendingPose;pendingPose=null;instant=pendingInstant;pendingInstant=null;body.metric=!!instant
       model=pendingModel;pendingModel=null;stream=pendingStream;pendingStream=null;video.srcObject=stream
       await video.play();if(token!==serial||!allowed())return
       active=true;status='Looking for your face…';for(const t of stream.getVideoTracks())t.onended=()=>{if(token===serial)stop('Camera disconnected')}
-    }catch(e){if(token===serial)stop('Camera unavailable: '+(e.message||e))}
-    finally{pendingPose?.close();try{pendingModel?.close()}catch{}stopTracks(pendingStream);if(token===serial){busy=false;if(!allowed())stop()}}
+    }catch(e){if(token===serial)stop((/^RGB MoCap/.test(e.message)?'':'Camera unavailable: ')+(e.message||e))}
+    finally{pendingInstant?.close();pendingPose?.close();try{pendingModel?.close()}catch{}stopTracks(pendingStream);if(token===serial){busy=false;if(!allowed())stop()}}
   }
   function consume({now,cats,matrix,visible}){
     const dt=sampleTime?(now-sampleTime)/1000:1/rate
@@ -74,6 +86,30 @@ export function playFaceCapture(){
       lastGood=now
       status='Live face · '+(measured?measured+' Hz measured · ':'')+rate+' Hz cap'+(headEnabled&&!head.seen?' · No head pose':'')
     }else status=visible?'No expression scores. Check the face package.':'Face not visible — relaxing to authored expression'
+  }
+  function showPose(row,now){
+    if(!row)return
+    body.points=row.points;body.time=now
+    if(!poseStart)poseStart=now
+    else poses++
+    if(now-poseStart>=1000){poseRate=Math.round(1000*poses/(now-poseStart));poses=0;poseStart=now}
+  }
+  // RGB MoCap alone: a new picture as soon as the last one is read.
+  async function followNext(now){
+    if(!instant||instantBusy||video.readyState<2||instantFrame===video.currentTime)return
+    const token=serial
+    instantBusy=true;instantFrame=video.currentTime
+    try{
+      // The camera can change its picture size. Start over when it does.
+      if(tracker?.width!==video.videoWidth)tracker={width:video.videoWidth,...bodyTracker((box,mirrored)=>instant.read(video,box,mirrored),video.videoWidth,video.videoHeight,{sweep:1,every:6})}
+      const row=await tracker.next()
+      if(token!==serial)return
+      showPose(row&&(estimated(row)?.row??row),now)
+    }catch(error){
+      if(token===serial)stop('RGB MoCap stopped: '+error.message)
+      return
+    }finally{if(token===serial)instantBusy=false}
+    followNext(performance.now())
   }
   async function detector(bytes,token,bodyMode=false){
     const files={wasmLoaderPath,wasmBinaryPath}
@@ -95,10 +131,8 @@ export function playFaceCapture(){
         worker.onmessage=({data})=>{
           if(token!==serial)return
           if(data.error)return stop('Tracking stopped: '+data.error)
-          if(bodyMode){
-            poseBusy=false
-            if(data.points){body.points=data.points;body.time=data.now}
-          }else{pending=false;consume(data)}
+          if(bodyMode){poseBusy=false;showPose(data.points&&{points:data.points},data.now)}
+          else{pending=false;consume(data)}
         }
         worker.onerror=e=>{if(token===serial)stop('Tracking stopped: '+e.message)}
         return {
@@ -123,6 +157,7 @@ export function playFaceCapture(){
     if(!active||!model)return
     const elapsed=previous?(now-previous)/1000:1/rate;previous=now
     if(lastGood&&now-lastGood>400){scores=smoothScores(scores,{},elapsed,smoothing);status='Face not visible — relaxing to authored expression'}
+    followNext(now)
     if(poseModel&&!poseBusy&&video.readyState>=2&&poseFrame!==video.currentTime&&now>=poseDue-1){
       poseFrame=video.currentTime;poseDue=now+1000/Math.min(rate,30);poseBusy=true
       const token=serial
@@ -147,7 +182,7 @@ export function playFaceCapture(){
       const frame=Math.min(3599,Math.floor((now-recording.start)*.03))
       if(frame>=recording.frames.length){
         const sample={scores:{...scores},neutral:{...neutral},gain,swap,head:head.pose.toArray(),
-          points:body.enabled&&now-body.time<350?body.points:null}
+          points:body.enabled&&now-body.time<350?body.points:null,metric:body.metric}
         while(recording.frames.length<=frame)recording.frames.push(recording.frames.at(-1)??sample)
         recording.frames[frame]=sample
       }
@@ -174,15 +209,17 @@ export function playFaceCapture(){
     const reset=button('Reset calibration',()=>{head.reset();neutral={};refresh()},'','secondary fill')
     const slider=(label,value,min,max,step,change)=>{const input=h('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;input.setAttribute('aria-label',label);const text=span('hint',String(value));input.oninput=()=>{text.textContent=input.value;change(+input.value)};return div('stack',row(label,text),input)}
     if(!bodyAvailable()&&!active)body.enabled=false
-    const pose=toggle('Track body with pose model',body.enabled,on=>{body.enabled=on})
+    const pose=toggle('Track body',body.enabled,on=>{body.enabled=on;refresh()})
     const poseStatus=span('hint')
+    const engine=select('Body tracking',engineChoices,body.engine=active||busy?body.engine:savedEngine(),v=>{body.engine=saveEngine(v)}),engineRow=row('Body tracking',engine)
     const size=select('Camera width',[['640','640 × 480'],['1280','1280 × 720'],['1920','1920 × 1080']],String(resolution),v=>{resolution=+v})
     const record=button('Record motion',()=>{
       if(recording)finishTake()
       else if(active&&saveTake)recording={start:performance.now(),body:body.enabled,frames:[],save:saveTake}
       refresh()
     },'','secondary fill')
-    area.append(row('Camera',devices),row('Preferred size',size),refreshDevices,pose,poseStatus,div('split',begin,end),state,record,video,div('split',calibrate,reset),row('Tracking cap',select('Face tracking rate',[[5,'5 Hz'],[10,'10 Hz'],[15,'15 Hz'],[20,'20 Hz'],[30,'30 Hz'],[60,'60 Hz']],rate,v=>{rate=+v;due=0})),toggle('Track head and neck',headEnabled,v=>{headEnabled=v;head.reset()}),
+    area.append(row('Camera',devices),row('Preferred size',size),refreshDevices,pose,engineRow,poseStatus,div('split',begin,end),state,record,video,div('split',calibrate,reset),row('Tracking cap',select('Face tracking rate',[[5,'5 Hz'],[10,'10 Hz'],[15,'15 Hz'],[20,'20 Hz'],[30,'30 Hz'],[60,'60 Hz']],rate,v=>{rate=+v;due=0})),toggle('Track head and neck',headEnabled,v=>{headEnabled=v;head.reset()}),
+      slider('Body over motion',Math.round((body.blend??1)*100),0,100,5,v=>body.blend=v/100),
       slider('Head strength',Math.round(headGain*100),0,175,5,v=>headGain=v/100),
       slider('Expression strength',Math.round(gain*100),25,175,5,v=>gain=v/100),slider('Smoothing',Math.round(smoothing*100),0,100,5,v=>smoothing=v/100),toggle('Swap left / right',swap,v=>{swap=v;body.swap=v}),toggle('Show camera preview',preview,v=>{preview=v;refresh()}),info('Use a rigged Creator face and the face package. Look straight ahead and calibrate. Turn, nod or tilt your head. Processing stays in this browser. Record motion saves up to two minutes of tracking data in the session Library. No camera video or audio is saved. Leaving Live Motion releases the camera.'))
     const manual=h('details')
@@ -202,7 +239,10 @@ export function playFaceCapture(){
       if(!bodyAvailable()&&!active){body.enabled=false;bodyBox.checked=false}
       bodyBox.disabled=active||busy||!bodyAvailable()
       poseStatus.hidden=!body.enabled&&bodyAvailable()
-      const poseText=!bodyAvailable()?'Choose Still body under Motion to enable pose tracking.':active&&body.enabled&&performance.now()-body.time<350?'Body detected':'Keep shoulders, arms, hips and legs in view. Stop the camera to change tracking modes.'
+      engineRow.hidden=!body.enabled||!bodyAvailable()
+      const engineBox=engine.querySelector('select')
+      engineBox.disabled=active||busy;engineBox.value=body.engine
+      const poseText=!bodyAvailable()?'Choose another motion than the keyboard sandbox to track the body.':active&&body.enabled&&performance.now()-body.time<350?'Body detected · '+(instant?'RGB MoCap':'MediaPipe')+(poseRate?' · '+poseRate+' Hz':''):'Keep shoulders, arms, hips and legs in view. Stop the camera to change tracking modes.'
       if(poseStatus.textContent!==poseText)poseStatus.textContent=poseText
       const message=available()?status:'Live Motion needs a ready Creator face.'
       if(state.textContent!==message)state.textContent=message

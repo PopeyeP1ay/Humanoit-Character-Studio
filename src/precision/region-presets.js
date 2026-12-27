@@ -1,6 +1,12 @@
 // Starting values for a single panel. Applying one never changes the other
 // regions, the base identity, the point layer or the expression.
 export const regionalPresets={
+  Age:{
+    'Around 40':{ageBrow:10,ageTemple:12,ageBags:18,ageCheek:10,ageMidface:12,ageFold:22,ageMouth:10,ageJowl:8,ageNose:6,ageFrown:14,ageForehead:12},
+    'Around 55':{ageBrow:28,ageTemple:35,ageBags:42,ageCheek:30,ageMidface:36,ageFold:48,ageMouth:32,ageJowl:34,ageNose:22,ageFrown:34,ageForehead:30},
+    'Around 70':{ageBrow:60,ageTemple:72,ageBags:74,ageCheek:60,ageMidface:68,ageFold:80,ageMouth:66,ageJowl:70,ageNose:46,ageFrown:58,ageForehead:55},
+    'Over 80':{ageBrow:88,ageTemple:100,ageBags:100,ageCheek:92,ageMidface:96,ageFold:100,ageMouth:100,ageJowl:100,ageNose:72,ageFrown:76,ageForehead:74}
+  },
   Brows:{
     Fine:{hairInnerWidth:-38,hairMidWidth:-48,hairOuterWidth:-36},
     Full:{hairInnerWidth:46,hairMidWidth:44,hairOuterWidth:26,hairStart:-18},

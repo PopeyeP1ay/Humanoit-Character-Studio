@@ -46,11 +46,32 @@ export const models={
     sha256:'64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'},
   pose:{title:'Body landmarks',use:'Match a pose in photos or live camera frames.',bytes:9398198,
     url:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
-    sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'}
+    sha256:'5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'},
+  hands:{title:'Hand landmarks',use:'Track finger poses in videos.',bytes:7819105,
+    url:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+    sha256:'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1'}
 }
 for(const [id,file] of Object.entries(models))Object.freeze(Object.assign(file,{
   publisher:'Google MediaPipe',license:'Apache 2.0',terms:'./licenses/MediaPipe.txt',
   revision:'mediapipe-v1-'+file.sha256,path:id+'.task'
+}))
+// The real-time body model of RGB MoCap Live. Inference runs in the browser on
+// the graphics card. The commercial variant is the only one without training
+// images limited to noncommercial use. The finer one is offered with that limit.
+const instant='https://huggingface.co/momolesang/InstantHMR/resolve/fcde80ffe1181c946ef99251484c80083e8faede/'
+Object.assign(models,{
+  instant:{title:'RGB MoCap body tracking',use:'Tracks the body in videos and from the camera on the graphics card.',bytes:129345069,
+    url:instant+'instanthmr-medium-commercial.onnx',sha256:'f19d4492eba035337dc4fdc347cf3fe911570e73a765a70a35f9b32d7dec60dc'},
+  instantFine:{title:'RGB MoCap body tracking, high accuracy',use:'Follows arms and legs more closely than the standard file. For noncommercial use only: do not use it, or motion made with it, in paid work.',bytes:129345069,
+    url:instant+'instanthmr-medium.onnx',sha256:'937dbcc55a9ab6e8236dd5212ff02d57e94fed6e11fcc27d78ca70d81ea9efe5'},
+  instantBody:{title:'RGB MoCap body skeleton',use:'Turns RGB MoCap body tracking into joints. Needed together with it.',bytes:12676712,
+    url:instant+'mhr-body.onnx',sha256:'eca2224d724f91b9e4f4bd7c86f6eafc74ab59ff0494bfb462e375cd04dac0fb'}
+})
+for(const id of ['instant','instantFine','instantBody'])Object.freeze(Object.assign(models[id],{
+  // Large, and under its own terms. Offered on request, never with editor files.
+  separate:true,needs:id==='instantBody'?[]:['instantBody'],publisher:'Naturalpad Studio · InstantHMR',
+  license:id==='instantFine'?'SAM License, noncommercial use only':'SAM License',terms:'./licenses/InstantHMR.txt',
+  revision:'instanthmr-v1-'+models[id].sha256,path:id+'.onnx'
 }))
 Object.freeze(models)
 export const conversions={

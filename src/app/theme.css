@@ -1,0 +1,169 @@
+/* Humanoit 3 theme. One set of tokens at the root, so panels, menus and dialogs
+   match. The surfaces are ink with a trace of the logo's mint. Mint marks the
+   current choice and the main action. Apricot, the other logo color, marks the
+   character being edited. */
+@font-face{font-family:Geist;src:url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
+/* Doubled so it wins whatever order a build puts the styles in. */
+:root:root{
+  --pg-interface-font:Geist,'Segoe UI',system-ui,sans-serif;
+  --pg-app:#080d0f;--pg-panel:#111a1d;--pg-panel-2:#111a1d;--pg-raised:#1c282c;--pg-sunken:#0b1214;
+  --pg-active:#28373c;--pg-hover:#203035;
+  --pg-border:#1c282c;--pg-border-2:#2a393e;--pg-border-3:#45575d;
+  --pg-text:#edf3f2;--pg-text-2:#a9b8ba;--pg-text-3:#829396;--pg-text-4:#728386;
+  --pg-accent:#6fe0cb;--pg-accent-2:#a2f0e1;--pg-warm:#f2b183;
+  --pg-danger:#f0776c;--pg-good:#7fce92;--pg-blue:#7fb2f0;--pg-warn:#e3b35f;
+  --pg-inset:none;--pg-field-shadow:none;
+  --text:#d3dedd;--faint:#829396;--soft:#6fe0cb1f;--strong:#bdf6ea;--hair:#1c282c;
+  --lift:0 12px 32px #0008,0 1px 0 #ffffff0a inset;
+}
+#app.pg-editor-shell{background:var(--pg-app);color:var(--pg-text);--head:96px}
+#app.pg-editor-shell.maximized{--head:0px}
+#app,dialog,.popover{font-family:var(--pg-interface-font);letter-spacing:-.005em}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--pg-accent);outline-offset:1px}
+
+/* Header */
+#app .topbar{background:var(--pg-app)}
+#app .pg-app-tabs{background:transparent;border:0;box-shadow:none;padding:0 14px}
+#app .pg-brand-name{font-size:14px;letter-spacing:.03em}
+#app .pg-brand-name span{color:var(--pg-accent)}
+#app .pg-project-tab{height:28px;border-color:transparent;border-radius:8px;background:transparent}
+#app .pg-project-tab.active{background:var(--pg-raised);border-color:var(--pg-border-2);color:var(--pg-text)}
+#app .main-actions .tool,#app .pg-app-btn,#app .popeye-layout{height:30px;border-color:transparent;border-radius:8px;background:transparent;color:var(--pg-text-2)}
+#app :is(.main-actions .tool,.pg-app-btn,.popeye-layout):hover:not(:disabled){background:var(--pg-hover);color:var(--pg-text)}
+#app .popeye-layout[aria-pressed=true]{color:var(--pg-text);background:var(--pg-raised)}
+#app .pg-project-topbar .pg-open-wizard,#app .pg-project-topbar .pg-open-wizard[aria-pressed=true]{background:var(--pg-raised);border-color:var(--pg-border-2);color:var(--pg-text);box-shadow:none}
+
+/* Workspaces and their pages */
+#app .popeye-ribbon{display:flex;align-items:center;gap:18px;padding:0 14px 6px;border:0;background:transparent;min-width:0;overflow:hidden}
+#app .popeye-ribbon .vline{display:none}
+#app .workspace-tabs{display:flex;flex:none;gap:2px;padding:3px;border-radius:11px;background:var(--pg-panel)}
+#app .workspace-tab{height:30px;padding:0 14px;gap:7px;border-radius:8px;font-size:13px;font-weight:550;color:var(--pg-text-2);background:transparent}
+#app .workspace-tab .ic{width:15px;height:15px;opacity:.75}
+#app .workspace-tab:hover{color:var(--pg-text)}
+#app .workspace-tab[aria-pressed=true]{background:var(--pg-active);color:var(--pg-text);box-shadow:0 1px 3px #0007}
+#app .workspace-tab[aria-pressed=true] .ic{opacity:1;color:var(--pg-accent)}
+#app .library-rail{border-radius:0;background:transparent}
+#app .library-entry{border:0;border-radius:8px;color:var(--pg-text-3)}
+#app .library-entry:hover:not(:disabled){color:var(--pg-text);background:var(--pg-hover)}
+#app .library-entry[aria-pressed=true]{background:var(--soft);color:var(--pg-accent-2)}
+#app.popeye-workspace .popeye-ribbon .library-rail{gap:2px;padding:0}
+#app.popeye-workspace .library-entry{height:32px;padding:0 11px;font-size:13px;font-weight:500}
+
+/* Panels float on the app background. Space separates them, not lines. */
+#app .workspace,#app.popeye-workspace .workspace{padding:2px 10px 10px;gap:2px}
+#app .pg-scene,#app .pg-particle-panel,#app.popeye-workspace .popeye-dock>.library-pane{border:0;border-radius:12px;background:var(--pg-panel);box-shadow:none;overflow:hidden}
+#app .outliner.pg-particle-panel{border-radius:12px}
+#app.popeye-workspace .popeye-dock{gap:8px}
+#app.popeye-workspace .popeye-dock.with-presets>.outliner{flex:0 1 210px}
+#app.popeye-workspace .popeye-dock.with-presets>.inspector:has(.empty){display:none}
+#app .pg-scene-head,#app .pg-panel-chrome{background:transparent;border-color:transparent;box-shadow:none}
+#app .rail-title{min-height:44px;padding-inline:14px}
+#app .rail-title h2{font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+#app .rail-title h2 .ic{display:none}
+#app .tool-panel .rail-title h2{font-size:17px;letter-spacing:-.02em}
+#app .rail-footer,#app .library-bottom{background:transparent;border-color:var(--pg-border)}
+#app .stage{background:#0f171b}
+#app .stage-top,#app .stage-bottom{background:var(--pg-panel)}
+#app .checkpoint{background:transparent;border-color:transparent;color:var(--pg-text-3)}
+#app .fields{border-color:var(--pg-border)}
+
+/* Controls */
+#app :is(button.primary,button.secondary),dialog :is(button.primary,button.secondary){height:30px;border-radius:8px;border-color:transparent;font-weight:550}
+#app button.secondary,dialog button.secondary{background:var(--pg-raised);color:var(--pg-text)}
+#app button.secondary:hover:not(:disabled),dialog button.secondary:hover:not(:disabled){background:var(--pg-active);border-color:transparent}
+#app button.primary,dialog button.primary{background:var(--pg-accent);color:#06231e}
+#app button.primary:hover:not(:disabled),dialog button.primary:hover:not(:disabled){background:var(--pg-accent-2);color:#06231e}
+#app .choose{padding:3px;border-radius:9px;background:var(--pg-sunken)}
+#app .choose button{border:0;border-radius:7px;min-height:27px}
+#app .choose button[aria-pressed=true]{background:var(--pg-active);color:var(--pg-text);box-shadow:0 1px 2px #0006}
+#app .search,#app .select select,#app .property-value{border-radius:8px;border-color:transparent;background:var(--pg-sunken)}
+#app .search{height:32px;padding-inline:10px}
+#app .select select{height:30px}
+#app .select select:hover,#app .search:focus-within{border-color:var(--pg-border-3)}
+#app .property-value{height:28px;border:1px solid transparent}
+#app .property-value:focus{border-color:var(--pg-accent);outline:0}
+#app .tick,dialog .tick{border-radius:4px}
+#app .toggle input:checked+.tick,dialog .toggle input:checked+.tick{background:var(--pg-accent);border-color:var(--pg-accent);color:#06231e}
+#app input[type=range]{accent-color:var(--pg-accent)}
+#app .readout.pg-stepper{background:linear-gradient(90deg,#6fe0cb30 var(--amount),var(--pg-sunken) var(--amount));border-color:transparent;border-radius:7px}
+#app .param{border:0;padding-block:6px}
+#app .param-label{color:var(--text)}
+#app .param.inspected{background:var(--soft);box-shadow:none;border-radius:8px}
+
+/* Sections are quiet rows. The open one is marked by its content. */
+#app :is(.fields,.tool-panel) summary,#app .tool-panel .skin-panel summary{min-height:36px;background:transparent;border:0;border-top:1px solid var(--pg-border);border-radius:0;color:var(--text)}
+#app .fields summary:hover{background:var(--pg-hover);color:var(--pg-text)}
+#app .fields details[open]>summary{color:var(--pg-text)}
+#app .popeye-design{border:0;border-radius:10px;background:var(--pg-sunken)}
+#app .pro-reference{border:0;border-radius:10px;background:var(--pg-sunken)}
+
+/* Scene hierarchy and viewport tools */
+#app .outliner{border:0}
+#app .outliner-tree{padding:0 6px 8px}
+#app .outliner-row{height:30px;border-radius:7px;font-size:12.5px;color:var(--text)}
+#app .outliner-row:hover{background:var(--pg-hover)}
+#app .outliner-row[aria-selected=true]{background:var(--soft);color:var(--strong)}
+#app .outliner-note{color:var(--pg-warm)}
+#app .transform-bar{left:12px;top:12px;padding:4px;border:0;border-radius:11px;background:#111a1de6;box-shadow:var(--lift)}
+#app .transform-bar button{height:30px;min-width:30px;border:0;border-radius:8px;font-size:12px}
+#app .transform-bar button[aria-pressed=true]{background:var(--soft);color:var(--pg-accent-2)}
+
+/* Presets */
+#app .preset-picture,#app.popeye-workspace .preset-picture{border:0;border-radius:10px;background:var(--pg-sunken)}
+#app .preset-picture:not(:has(img)){display:grid;place-items:center;color:var(--pg-border-3);background:radial-gradient(circle at 50% 40%,var(--pg-raised),var(--pg-sunken))}
+#app .preset-picture>.ic{width:44px;height:44px}
+#app .preset-picture:has(img)>.ic{display:none}
+#app .preset-picture:not(:has(img))+.preset-name{margin:0;padding:3px 0;border:0;background:none;text-align:inherit}
+
+/* Dialogs and menus */
+.search input:focus-visible{outline:0}
+dialog{border:0!important;border-radius:14px!important;background:var(--pg-panel)!important;box-shadow:var(--lift)!important}
+.popover{border:0!important;border-radius:11px!important;background:var(--pg-raised)!important;box-shadow:var(--lift)!important}
+
+/* Wide layout: one header row, tool pages in a rail beside their controls. */
+#app.popeye-workspace{--head:56px}
+#app.popeye-workspace.maximized{--head:0px}
+#app.popeye-workspace .topbar{grid-template-rows:56px}
+#app.popeye-workspace .popeye-ribbon{display:none}
+#app.popeye-workspace .pg-project-topbar{display:flex;align-items:center;gap:6px;height:56px;padding:0 12px}
+#app.popeye-workspace .pg-project-switcher{flex:1 1 0;min-width:90px}
+#app.popeye-workspace .pg-app-actions{flex:1 1 0;justify-content:flex-end;min-width:max-content;margin:0}
+#app.popeye-workspace .main-actions{flex:none;margin:0}
+#app.popeye-workspace .workspace-tabs{border-radius:14px;padding:4px;background:var(--pg-panel)}
+#app.popeye-workspace .workspace-tab{height:32px;border-radius:10px}
+#app.popeye-workspace :is(.pg-app-btn[aria-label=Settings],.open-project,.popeye-layout){width:30px;padding:0;justify-content:center}
+#app.popeye-workspace :is(.pg-app-btn[aria-label=Settings],.open-project,.popeye-layout)>span:not(.ic){display:none}
+#app.popeye-workspace .library-rail{order:5;display:flex;flex:0 0 68px;flex-direction:column;align-items:stretch;align-self:flex-start;gap:3px;width:68px;max-height:100%;margin-left:6px;padding:6px;border:0;border-radius:14px;background:var(--pg-panel);overflow:hidden auto;scrollbar-width:none}
+#app.popeye-workspace .library-rail .library-entry{flex:0 0 auto;flex-direction:column;justify-content:center;gap:5px;width:100%;height:54px;padding:0 2px;border-radius:10px;font-size:10.5px;font-weight:550;letter-spacing:0;color:var(--pg-text-2)}
+#app.popeye-workspace .library-rail .library-entry .ic{display:block;width:18px;height:18px}
+#app.popeye-workspace .library-rail .library-entry[aria-pressed=true]{background:var(--soft);color:var(--pg-accent-2)}
+#app.popeye-workspace.maximized .library-rail{display:none}
+#app.popeye-workspace :is(.pg-scene,.pg-particle-panel,.popeye-dock>.library-pane,.outliner.pg-particle-panel){border-radius:14px}
+#app .tool-panel .rail-title{min-height:52px}
+#app .tool-panel .rail-title h2{font:400 14px/1.2 var(--pg-logo-font);letter-spacing:.01em}
+#app .stage-top,#app .stage-bottom{background:transparent}
+#app .fields{scrollbar-color:var(--pg-active) transparent}
+#app .workspace button,#app .topbar button{transition:background-color .14s ease,color .14s ease}
+@media(prefers-reduced-motion:reduce){#app .workspace button,#app .topbar button{transition:none}}
+
+#app.popeye-workspace:not([data-place=Scene]) .popeye-dock:has(>.inspector .empty)>.inspector{display:none}
+#app.popeye-workspace:not([data-place=Scene]) .popeye-dock:not(.with-presets):has(>.inspector .empty)>.outliner{flex:1}
+
+/* Start screen: the same studio light the characters stand in. */
+dialog.pg-project-launcher{background:radial-gradient(60% 24% at 50% 100%,#7f9ba440,transparent),radial-gradient(ellipse 72% 80% at 50% 36%,#3a4a51,#202c32 40%,#10181c 76%,var(--pg-app))!important;border-radius:0!important}
+dialog.pg-project-launcher .pg-welcome-panel{border:0;border-radius:20px;background:#0f181be8;box-shadow:0 40px 90px #0009,0 1px 0 #ffffff12 inset;backdrop-filter:blur(18px)}
+dialog.pg-project-launcher .pg-welcome-aside{padding:30px 24px 20px;border-color:#ffffff0d;background:none}
+dialog.pg-project-launcher .pg-welcome-brand-sub,dialog.pg-project-launcher .pg-welcome-section-label{font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pg-text-3)}
+dialog.pg-project-launcher .pg-welcome-start-btn{border-color:transparent;border-radius:12px;background:transparent}
+dialog.pg-project-launcher .pg-welcome-start-btn:hover:not(:disabled){border-color:transparent;background:var(--pg-hover)}
+dialog.pg-project-launcher .pg-welcome-start-btn.active,dialog.pg-project-launcher .pg-welcome-start-btn[aria-pressed=true],dialog.pg-project-launcher .pg-welcome-start-btn[aria-current=true]{border-color:transparent;background:var(--pg-raised)}
+dialog.pg-project-launcher .pg-welcome-start-btn.pg-open-wizard,dialog.pg-project-launcher .pg-open-wizard.pg-welcome-start-btn:hover:not(:disabled){border-color:transparent;background:var(--pg-accent);color:#06231e;box-shadow:none}
+dialog.pg-project-launcher .pg-welcome-start-btn.pg-open-wizard:hover:not(:disabled){background:var(--pg-accent-2)}
+dialog.pg-project-launcher .pg-open-wizard .pg-welcome-start-icon{border-color:transparent;background:#06231e1f;color:#06231e}
+dialog.pg-project-launcher .pg-open-wizard :is(.pg-welcome-start-title,.pg-welcome-start-desc,.pg-welcome-start-chevron),dialog.pg-project-launcher .pg-open-wizard.pg-welcome-start-btn:hover:not(:disabled) .pg-welcome-start-chevron{color:#06231e}
+
+@media(max-width:1560px){
+  #app .workspace-tab{padding:0 11px}
+  #app.popeye-workspace .pg-editor-link>span{display:none}
+}
+@media(max-width:1360px){#app .workspace-tab .ic{display:none}#app.popeye-workspace .pg-brand-name{display:none}}

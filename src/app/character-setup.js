@@ -19,10 +19,13 @@ let active
 export function characterSetup(options={}){
   return active??=openSetup(options).finally(()=>{active=null})
 }
-async function openSetup({referenceOnly=false,startup=false}){
+async function openSetup({referenceOnly=false,startup=false,only=null}){
+  // `only` offers the named packages by themselves, with their own terms.
+  if(only)referenceOnly=true
   if(!await ensureCompanion('packages'))return
-  const dialog=attr(h('dialog','window package-window character-setup'),{'aria-label':'Editor files'})
+  const dialog=attr(h('dialog','window package-window character-setup'),{'aria-label':only?'Download':'Editor files'})
   const lifetime=new AbortController()
+  const name=only?'Download':'Editor files'
   const progress=attr(h('progress'),{max:1,value:0,'aria-label':'Download progress'})
   const title=h('h3','','Checking installed files…')
   const status=attr(info(''),{role:'status'})
@@ -33,7 +36,7 @@ async function openSetup({referenceOnly=false,startup=false}){
   const notice=div('character-terms')
   let task,ready=false,coreReady=false,installed=false,queue=[],verified=[]
   progress.hidden=install.hidden=recheck.hidden=true
-  dialog.append(div('modal-top',h('h2','',icon('Download'),'Editor files')),
+  dialog.append(div('modal-top',h('h2','',icon('Download'),name)),
     div('modal-main',title,list,notice,progress,status),div('modal-bottom',recheck,cancel,install))
   const done=new Promise(resolve=>{
     dialog.onclose=()=>{lifetime.abort();task?.abort();dialog.remove();resolve({ready,coreReady,installed,verified})}
@@ -54,7 +57,7 @@ async function openSetup({referenceOnly=false,startup=false}){
   function render({present,installed:models},missing){
     const groups=referenceOnly?[]:character.filter(item=>item.outputs.some(key=>!present.includes(key)))
     verified=models
-    const addons=extras.filter(item=>!(referenceOnly&&item.key)&&!models.includes(item.id))
+    const addons=extras.filter(item=>(only?only.includes(item.id):!item.separate&&!(referenceOnly&&item.key))&&!models.includes(item.id))
     addons.push(...missing)
     queue=[...groups,...addons]
     coreReady=referenceOnly||!missingCharacter(present).length
@@ -64,7 +67,7 @@ async function openSetup({referenceOnly=false,startup=false}){
     const tools=!service||service.tools===true
     const {total,needsPython}=editorFileSize(groups,addons)
     title.textContent=ready?'All files verified':total?
-      'Up to '+packageSize(total)+' of editor files':'Prepare files on this computer'
+      only?packageSize(total)+' to download':'Up to '+packageSize(total)+' of editor files':'Prepare files on this computer'
     // A DNA archive can feed multiple converters. Count it once.
     let counted=0
     list.replaceChildren(...queue.map((item,index)=>{
@@ -80,7 +83,8 @@ async function openSetup({referenceOnly=false,startup=false}){
       if(needsPython)notice.append(h('p','hint',tools?
         'Missing Python tools download separately.':'Update Companion for automatic setup of Python.'))
       const publishers=new Map(queue.map(item=>[item.publisher,item]))
-      const sources=[...publishers.values()].map(item=>terms({...item,license:item.publisher}))
+      const sources=[...publishers.values()].map(item=>terms({...item,license:only?item.publisher+' · '+item.license:item.publisher}))
+      if(only)notice.append(...queue.map(item=>h('p','hint',item.use)))
       notice.append(h('p','hint','By choosing Download, you agree to the terms from ',
         sources.flatMap((source,i)=>i?[' · ',source]:[source]),'.'))
       if(groups.length)notice.append(h('p','hint',link('Package sources',sourceManifest)))

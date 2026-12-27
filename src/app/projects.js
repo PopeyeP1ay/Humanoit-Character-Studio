@@ -170,7 +170,8 @@ export function projectWorkspace(ctx){
   }
   function park(){
     return {state:ctx.snapshot(true),origin:ctx.origin,modified:dirty(),
-      tab:ctx.tab,sub:ctx.sub,tabs:ctx.tabs,undo:ctx.undo,redo:ctx.redo,
+      // Scene steps belong to the scene, not to the character being parked.
+      tab:ctx.tab,sub:ctx.sub,tabs:ctx.tabs,undo:ctx.undo.filter(e=>!e.cast),redo:ctx.redo.filter(e=>!e.cast),
       collection:ctx.collection,prevCollection:ctx.prevCollection,query:ctx.query}
   }
   async function mount(next,assistantSignal){
@@ -179,16 +180,18 @@ export function projectWorkspace(ctx){
     await ctx.setup(state,{origin,id,tab,sub,fresh:next.fresh,newProject:true,keep:!!next.undo,assistantSignal})
   }
   const activate=state=>switchSession({parked:state})
-  async function switchSession(session,closing=false,assistantSignal){
+  async function switchSession(session,closing=false,assistantSignal,page){
     assistantSignal?.throwIfAborted()
     if(session===active)return true
     const next=session.parked
     if(!closing&&ctx.hairPreview)throw Error('Apply or leave the hairstyle preview before switching projects.')
     if(!closing&&!ctx.clothing.confirmReplace())return false
+    // A character placed in the scene stays visible after its project is parked.
+    const placed=await ctx.cast.leave(active,session,closing)
     const current=park()
     const restoreTests=ctx.clothing.clearTests()
     try{
-      await mount(next,assistantSignal)
+      await mount(page?{...next,tab:page[0],sub:page[1]}:next,assistantSignal)
     }catch(error){
       restoreTests()
       await mount(current,assistantSignal)
@@ -201,6 +204,7 @@ export function projectWorkspace(ctx){
     if(!sessions.includes(session))sessions.push(session)
     active=session
     active.parked=null
+    placed.commit()
     if(!next.modified)mark()
     remember()
     ctx.drawer(null)
@@ -208,6 +212,15 @@ export function projectWorkspace(ctx){
     if(!ctx.motion.dynamic)ctx.motion.restoreRoutine()
     return true
   }
+  // Scene characters are parked projects. Adding one leaves the live one alone.
+  function add(parked){
+    const session={parked}
+    sessions.push(session)
+    ctx.repaint()
+    return session
+  }
+  // The caller already holds the editor's task lock.
+  const enter=(session,page)=>switchSession(session,false,undefined,page)
   function switchTo(session,assistantSignal){
     if(session===active)return true
     if(!sessions.includes(session))return false
@@ -231,13 +244,15 @@ export function projectWorkspace(ctx){
         return activate({state,id})
       }
       const engine=row.engine||ctx.s.engine
-      const state=await openPreset(preset,engine,(await engineFor(engine)).library,{onWarning:message=>ctx.notify(message,true)})
+      const state=await openPreset(preset,engine,(await engineFor(engine)).library,{shown:ctx.model,onWarning:message=>ctx.notify(message,true)})
       if(fresh){
         const used=new Set(projects().map(p=>p.name))
         state.name='Untitled'
         for(let i=2;used.has(state.name);i++)state.name='Untitled '+i
       }
-      return activate({state,fresh,tab:'Body',sub:'Params'})
+      const opened=await activate({state,fresh,tab:'Body',sub:'Params'})
+      if(opened)ctx.cast.presetMotion(preset)
+      return opened
     })
   }
   const fresh=()=>open({fresh:true})
@@ -255,6 +270,7 @@ export function projectWorkspace(ctx){
     if(ctx.loading||!sessions.includes(session))return
     if(session!==active){
       if(!session.parked.modified){
+        ctx.cast.forgetSession(session)
         sessions.splice(sessions.indexOf(session),1)
         ctx.repaint()
         return
@@ -282,5 +298,5 @@ export function projectWorkspace(ctx){
     const renaming=input?.matches('.project-name')&&input.value.trim()&&input.value.trim()!==ctx.s.name
     if(dirty()||renaming||ctx.hairPreview||ctx.clothing.hasDraft()||sessions.some(s=>s.parked?.modified)){e.preventDefault();e.returnValue=true}
   })
-  return {get folderId(){return projectStore.id},show,close,save,saveProject,guard,fresh,mark,remember,dirty,recovery,projects,switchTo,open,activate,forget}
+  return {get folderId(){return projectStore.id},show,close,save,saveProject,guard,fresh,mark,remember,dirty,recovery,projects,switchTo,add,enter,open,activate,forget}
 }

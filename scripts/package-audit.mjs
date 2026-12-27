@@ -68,6 +68,7 @@ const fragments=text=>text.match(/[A-Za-z0-9+/_-]{96,}/g)??[]
 const meshopt=new Set(['clusterizer','decoder','encoder','simplifier'].flatMap(part=>
   fragments(readFileSync(new URL('../node_modules/meshoptimizer/meshopt_'+part+'.js',import.meta.url),'utf8'))
 ))
+const modelRuntime=/^(?:dist|output\/web)\/assets\/ort-wasm-simd-threaded\.asyncify-[\w-]+\.wasm$/
 function inspect(name,bytes,asset){
   const hash=sha(bytes)
   if(hashes.has(hash)||dependencies.get(bytes.length)?.has(sha(bytes,'sha1')))
@@ -80,6 +81,11 @@ function inspect(name,bytes,asset){
   if(/^(?:dist|output\/web)\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
     if(hash!==sha(readFileSync('node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm')))
       unsafe.add('Unrecognized vision runtime · '+name)
+    return hash
+  }
+  if(modelRuntime.test(name)){
+    if(hash!==sha(readFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm')))
+      unsafe.add('Unrecognized model runtime · '+name)
     return hash
   }
   if(/^(?:dist|output\/web)\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
@@ -106,7 +112,8 @@ function walk(dir){
 function regular(path){
   const file=lstatSync(path)
   if(!file.isFile()||realpathSync(path)!==resolve(path))throw Error('Unexpected link or special file · '+path)
-  if(file.size>16*1024*1024)throw Error('Review oversized asset · '+path)
+  // The model runtime is larger. inspect() compares it with the installed package.
+  if(file.size>16*1024*1024&&!modelRuntime.test(path))throw Error('Review oversized asset · '+path)
   return readFileSync(path)
 }
 const checkout=existsSync('.git')

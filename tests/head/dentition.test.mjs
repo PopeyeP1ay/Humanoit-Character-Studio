@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {BufferGeometry,BufferAttribute,Matrix4,Vector3} from 'three'
 import {buildDentition} from '../../src/head/dentition.js'
 import {slidingContact} from '../../src/head/occlusion.js'
-import {tongueFit} from '../../src/head/tongue-fit.js'
+import {tongueFit,tongueReach} from '../../src/head/tongue-fit.js'
+import {expressionPresets,faces,signed} from '../../src/head/catalog.js'
 import {dentalFrames,jawMatrix,posedJaws} from '../../src/head/dental-frame.js'
 import {teethControls} from '../../src/head/catalog.js'
 import {HEAD,TEETH} from '../../src/head/archive.js'
@@ -182,6 +183,32 @@ test('the tongue fit follows the moving arches without writing into facial anima
   assert.deepEqual(points,raw)
 })
 
+test('the tongue leaves an open mouth over the teeth, bends down and grows, and rests otherwise',()=>{
+  const at=(values,gap=.015,p=[.002,1.533,.111])=>{const r=tongueReach(k=>values[k]??0,gap);return r?r(new Vector3(...p)):null}
+  assert.equal(at({}),null)
+  // Closed teeth keep it in.
+  assert.equal(at({tongueOut:1},0),null)
+  const out=at({tongueOut:1}),half=at({tongueOut:.5})
+  assert.ok(out.z>.135&&half.z>.115&&half.z<out.z);assert.ok(out.y<1.533)
+  assert.ok(at({tongueIn:1}).z<.108)
+  assert.ok(at({tongueOut:1,tongueLeft:1}).x>.01&&at({tongueOut:1,tongueRight:1}).x<-.01)
+  assert.ok(at({tongueOut:1,tongueUp:1}).y>out.y+.01)
+  // Scale, measured across the part that lies on the lip.
+  const span=v=>at(v,.015,[.008,1.535,.098]).x
+  assert.ok(span({tongueOut:1,tongueWide:1})>1.15*span({tongueOut:1}));assert.ok(span({tongueOut:1,tongueNarrow:1})<.85*span({tongueOut:1}))
+  // The underside clears the lower incisors, whose edge is at 1.536.
+  for(let z=.085;z<.111;z+=.001){const p=at({tongueOut:1},.015,[0,1.527,z]);if(p.z>.106&&p.z<.114)assert.ok(p.y>1.535,z+' '+p.y)}
+  // The root does not move.
+  assert.deepEqual(at({tongueOut:1},.015,[.01,1.53,.068]).toArray(),[.01,1.53,.068])
+})
+test('every expression preset uses sliders that exist, inside their range',()=>{
+  const ids=new Set(faces.map(f=>f[0])),seen=new Set()
+  for(const [key,{label,values}] of Object.entries(expressionPresets)){
+    assert.ok(label&&!seen.has(label),key);seen.add(label)
+    for(const [id,v] of Object.entries(values)){assert.ok(ids.has(id),key+' '+id);assert.ok(v<=1&&v>=(signed.has(id)?-1:0),key+' '+id)}
+  }
+  assert.ok(seen.size>=60)
+})
 test('short, worn and irregular crowns stay embedded without folding or crossing the bite',()=>{
   const cases=[
     {length:-1,wear:1,frontPair:-1,recession:1,canine:1,spacing:-1,variation:1,irregularity:1},

@@ -1,9 +1,10 @@
-import {attr,button,choose,div,h,info,pressed,span,titleRow,toggle,tool} from './ui.js'
+import {attr,button,choose,div,h,icon,info,pressed,span,titleRow,toggle,tool} from './ui.js'
 import {stateFor} from './runtime.js'
 import {captureFace,useFace,sameFace,presetCards,selectedFace,setFaceIdentity} from './face-recipe.js'
 import {faceCards} from '../head/catalog.js'
+import {faceSections} from '../content/face-presets.js'
 import {activePipeline} from '../studio/preview-pipelines.js'
-import {checkedFace,checkedRecipe,listFaces,saveFace,removeFace,readProject,projectTypes} from './storage.js'
+import {checkedFace,checkedRecipe,listFaces,saveFace,removeFace,getPortrait,savePortrait,readProject,projectTypes} from './storage.js'
 import {facePackages,localFacePackages,faceRecipe,installed,readLibraryFile} from '../content/character-library.js'
 import {createPortraitSampler} from './auto-align/portrait-sampler.js'
 import {cameraDefaults} from './reference-data.js'
@@ -15,7 +16,7 @@ import './face-library.css'
 
 // Use an independent neutral portrait. The viewport might be showing the
 // back of the head, a motion frame, a reference overlay or a wireframe.
-async function portrait(ctx,recipe){
+export async function portrait(ctx,recipe){
   const size=224,s=ctx.snapshot()
   useFace(s,recipe,true)
   s.head.expression={};s.head.rawExpression={}
@@ -44,6 +45,44 @@ async function portrait(ctx,recipe){
 // Only saving a personal or project face should render the character.
 const faceThumb=id=>'./thumbs/faces/'+id+'.webp'
 const recipes=new Map()
+
+// The authored male and female faces have no finished portrait in the app. The
+// first visit draws each one here, between other work, and keeps the picture.
+const drawn=new Map()
+// The list is rebuilt after every change. Keep the reader's place in it.
+const view={section:'all',top:0}
+let drawing=null
+const recipeKey=row=>{
+  let hash=5381
+  for(const c of JSON.stringify([row.head,row.look]))hash=(hash*33^c.charCodeAt(0))>>>0
+  return row.presetId+'-1-'+hash.toString(36)
+}
+const free=ctx=>!ctx.loading&&!ctx.pending&&!ctx.motion?.active&&!ctx.motion?.loading&&!ctx.cast?.playing&&!ctx.cast?.dragging&&!ctx.comparing&&!document.hidden&&!!ctx.model?.head
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+function drawPortraits(ctx,rows,show){
+  const token=drawing={}
+  return (async()=>{
+    for(const row of rows){
+      const key=recipeKey(row)
+      if(!drawn.has(key)){
+        const saved=await getPortrait(key).catch(()=>null)
+        if(saved?.url)drawn.set(key,saved.url)
+      }
+      if(drawing!==token)return
+      if(drawn.has(key))show(row,drawn.get(key))
+    }
+    for(const row of rows){
+      const key=recipeKey(row)
+      if(drawn.has(key))continue
+      do{await pause(140);if(drawing!==token)return}while(!free(ctx))
+      const url=await portrait(ctx,row)
+      drawn.set(key,url)
+      savePortrait(key,url).catch(()=>{})
+      if(drawing!==token)return
+      show(row,url)
+    }
+  })()
+}
 async function packageFace(item){
   const bytes=await readLibraryFile(item.keys[0])
   const {thumb,...data}=faceRecipe(item,bytes)
@@ -52,14 +91,14 @@ async function packageFace(item){
 }
 
 export function faceLibrary(ctx){
-  const list=div('saved-face-grid')
+  const list=div('saved-face-list')
   const rows=ctx.s.faceLibrary||[]
   // Use the same starter appearance that supplies the Neutral portrait.
   const defaults=stateFor('asian','epic')
   const builtins=Object.entries(faceCards).map(([id,face])=>{
     const s={...defaults,look:{...defaults.look}}
     setFaceIdentity(s,id)
-    return {...captureFace(s),name:face.label,thumb:faceThumb(id)}
+    return {...captureFace(s),name:face.label,presetId:id,section:face.section,thumb:face.section?null:faceThumb(id)}
   })
   const light=toggle('Include saved lighting',!!ctx.faceLight,v=>{ctx.faceLight=v;ctx.refresh()})
   function projectEdit(items){
@@ -144,7 +183,14 @@ export function faceLibrary(ctx){
   let cards=[]
   function tile({row,project,personal}){
     const pick=attr(button('',()=>apply(row),'','saved-face-pick',row.name),{'aria-label':'Use face · '+row.name})
-    if(row.thumb)pick.append(attr(h('img'),{alt:'',src:row.thumb,draggable:false}))
+    const url=row.thumb??(row.section&&drawn.get(recipeKey(row)))
+    if(url)pick.append(attr(h('img'),{alt:'',src:url,draggable:false}))
+    else if(row.section){
+      const waiting=div('saved-face-waiting',icon('UserRound'))
+      waiting.style.setProperty('--tone',row.look.skin)
+      pick.dataset.preset=row.presetId
+      pick.append(waiting)
+    }
     pick.append(span('',row.name))
     if(!project&&!personal)return div('saved-face',pick)
     const menu=tool('Ellipsis','Face options · '+row.name,()=>ctx.showMenu(menu,[
@@ -159,15 +205,34 @@ export function faceLibrary(ctx){
     const selected=selectedFace(ctx.s,cards,ctx.faceLight)
     for(const [i,button] of list.querySelectorAll('.saved-face-pick').entries())pressed(button,i===selected)
   }
+  const filter=choose('Show faces',[['all','All'],...faceSections],view.section,id=>{
+    view.section=id;view.top=0
+    for(const btn of filter.children)pressed(btn,btn.dataset.id===id)
+    fill()
+  })
+  list.onscroll=()=>{if(list.isConnected)view.top=list.scrollTop}
   let personal=[]
   const packages=[],offers=div('stack')
   function fill(){
-    cards=presetCards([...builtins,...packages],rows,personal)
-    list.replaceChildren(...cards.map(tile))
+    const all=presetCards([...builtins,...packages],rows,personal)
+    // Buttons follow the order of the cards, so the pressed one stays right.
+    const groups=[[null,''],...faceSections].map(([id,label])=>[label,all.filter(c=>(c.row.section??null)===id)]).filter(([label,items],i)=>items.length&&(view.section==='all'||i&&faceSections[i-1][0]===view.section))
+    cards=groups.flatMap(([,items])=>items)
+    list.replaceChildren(...groups.flatMap(([label,items])=>[...(label?[h('h4','saved-face-heading',label)]:[]),
+      attr(div('saved-face-grid',...items.map(tile)),{role:'group','aria-label':label||'General faces'})]))
+    const top=view.top
+    requestAnimationFrame(()=>{list.scrollTop=top})
     light.hidden=!rows.length&&!personal.length&&!packages.length
     refresh()
   }
   fill()
+  setTimeout(()=>{
+    if(!list.isConnected)return
+    drawPortraits(ctx,builtins.filter(row=>row.section),(row,url)=>{
+      const pick=list.querySelector('[data-preset="'+row.presetId+'"]')
+      pick?.querySelector('.saved-face-waiting')?.replaceWith(attr(h('img'),{alt:'',src:url,draggable:false}))
+    }).catch(e=>console.warn('Face portraits',e))
+  },400)
   listFaces().then(items=>{if(list.isConnected){personal=items;fill()}}).catch(e=>ctx.error(e))
   for(const item of [...facePackages,...localFacePackages])(async()=>{
     if(!await installed(item)){
@@ -202,5 +267,5 @@ export function faceLibrary(ctx){
   const tools=div('saved-face-actions',
     button('Import face',()=>file.click(),'FileUp','link','Copy the active face from another Humanoit project'),
     button('Save current',()=>nameFace(ctx.s,ctx.s.name),'Plus','secondary','Save the current face to this collection'))
-  return div('pad stack saved-faces',titleRow('Face presets',tools),list,offers,light,file)
+  return div('pad stack saved-faces',titleRow('Face presets',tools),filter,list,offers,light,file)
 }

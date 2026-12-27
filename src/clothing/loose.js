@@ -1,5 +1,5 @@
 import {clearLap} from './seated-pleats.js'
-import {restFit} from './rest-fit.js'
+import {restFit,samePose} from './rest-fit.js'
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Group,LineBasicMaterial,LineSegments,Mesh,Vector3} from 'three'
 import {displayMesh} from './loose-surface.js'
 import {normals} from '../math/mesh.js'
@@ -9,6 +9,7 @@ import {garmentInput} from './nedo.js'
 import {createWaistContact} from './contact.js'
 import {meshPattern} from './pattern-mesh.js'
 import {normalizePattern,updateAnchors} from './pattern.js'
+import {sewingFrame,sewnFit} from './sewing-frame.js'
 import {createGarmentMaterial,updateGarmentMaterial} from './shader.js'
 
 // The pose and dynamics engines overwrite the same position buffers. A frame
@@ -151,15 +152,17 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
   const group=new Group()
   const waist=createWaistContact(body)
   const pins=new Map()
-  let pattern,cloth,draw,anchors,rest,cut,physical,pose,version,disposed=false
-  let cutId,design,bands,applied,delta,awake=0,held=null,dirty=false,lastLayers=[],overlay='',highlight=null
+  let pattern,cloth,draw,anchors,neutral,cut,physical,pose,version,disposed=false
+  let cutId,design,bands,applied,delta,awake=0,held=null,dirty=false,lastLayers=[],overlay='',highlight=null,sewn=null
   const shapeKey=()=>JSON.stringify([item.pattern,item.regions.whole.fit,layer,!!frame.seated])
   function wake(){
     awake=.9
     dirty=true
   }
   function build(key,fit=fitKey(frame.restPositions,body,item)){
-    const layout=meshPattern(item.pattern,{body,frame:body.dynamicPreview?identity():frame,item,layer})
+    const {tailor}=item.pattern,ref=tailor?sewingFrame(body,identity?.()??frame,tailor.cut):null
+    const layout=meshPattern(item.pattern,{body,frame:ref??(body.dynamicPreview?identity():frame),item,layer})
+    sewn=ref?sewnFit(body,layout,ref,still,tailor.cut):null
     const next=patternSurface(layout,item)
     const view=surface(layout,next,item,refresh)
     draw?.dispose()
@@ -168,7 +171,7 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
     group.visible=item.visible!==false
     group.add(draw.mesh)
     anchors=layout.positions.slice()
-    rest=frame.restPositions
+    neutral=frame.restPositions
     cut=key
     // Saved garments normalize key order and fill defaults. Hash that same
     // representation once per cut so reloading keeps a valid drape.
@@ -187,25 +190,39 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
     group.visible=item.visible!==false
     if(!group.visible)return
     bands=contacts
-    lastLayers=layers
+    // The caller appends this garment to its list after the update.
+    lastLayers=layers.slice()
     layer=layers.length
     const key=shapeKey()
     const nextPose=collisionPose(body,frame)
     const posed=pose!==nextPose||version!==nextPose.version
-    const fit=frame.restPositions===rest?cutId.slice(0,8):fitKey(frame.restPositions,body,item)
+    const fit=frame.restPositions===neutral?cutId.slice(0,8):fitKey(frame.restPositions,body,item)
     const recut=key!==cut||fit!==cutId.slice(0,8)
     if(recut)build(key,fit)
-    else rest=frame.restPositions
+    else neutral=frame.restPositions
     if(posed||recut){
       pose=nextPose;version=pose.version
-      updateAnchors(pattern,body,frame,anchors)
+      if(!sewn)updateAnchors(pattern,body,frame,anchors)
       // A settling waistband moves its own skin collider. Refresh the
       // anchors, but do not extend its lifetime on each feedback step.
       if(!dt)wake()
     }
-    const settings=body.dynamicPreview?null:drapeKey(cutId,item,design,bands)
-    const record=body.dynamicPreview?null:still.choose(item.drape,settings,frame.rotations,anchors.length,rest)
-    if(record!==applied){
+    const settings=body.dynamicPreview?null:drapeKey(cutId,item,design,sewn?['layer',layer]:bands)
+    const record=body.dynamicPreview?sewn&&item.drape:still.choose(item.drape,settings,(sewn?.ref??frame).rotations,anchors.length,neutral)
+    if(sewn){
+      const reshaped=sewn.choose(record)
+      if(reshaped||posed||recut||settling||beneath!==below()){
+        beneath=below()
+        settling=false
+        sewn.pose(frame,anchors,!body.dynamicPreview,below(),
+          (body.dynamicPreview?bodyColliders(body,frame):pose.colliders)[0]?.tree)
+        cloth.version=sewn.version
+        wake()
+      }
+      // Loose pieces are not a garment yet. Show it once it is sewn.
+      draw.mesh.visible=!!record||!!still.failure||!!body.dynamicPreview
+      applied=record
+    }else if(record!==applied){
       applied=record
       delta=record?readDrape(record):null
       wake()
@@ -224,14 +241,14 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
       for(const [i,target] of pins)cloth.positions.set(target,3*i)
       if(held)cloth.positions.set(held.xyz,3*held.index)
       waist.update(pattern,cloth,frame)
-      if(body.dynamicPreview){
+      if(body.dynamicPreview&&!sewn){
         // Section workers only supply physical particle positions for the
         // attachments. Subdivide and shade once, after the NeDO bake.
         draw.mesh.geometry.attributes.position.array.set(cloth.positions)
       }else{
-        const tree=pose.colliders[0]?.tree
+        const tree=(body.dynamicPreview?bodyColliders(body,frame):pose.colliders)[0]?.tree
         if(pattern.lap&&tree)clearLap(cloth.positions,tree,cloth.pinned)
-        measurePattern(cloth,pattern.lap?.neutral??pattern.positions,tree)
+        measurePattern(cloth,sewn?.fitted??pattern.lap?.neutral??pattern.positions,tree)
         draw.sync(tree,layers)
       }
       dirty=false
@@ -239,8 +256,27 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
     }
   }
 
-  const still=restFit({pattern:true})
+  const still=restFit({pattern:!item.pattern.tailor})
+  let settling=false,beneath=''
+  // Outer clothes rest on every closed layer beneath them.
+  const under=()=>lastLayers.filter(l=>l.outward&&l.indices?.length)
+  function below(){return under().map(l=>(l.version??0)+':'+l.positions.length).join()}
+  // Two steps share one queue: the cut, then its hang in the held pose.
+  const rest=item.pattern.tailor?{
+    choose:still.choose,snapshot:still.snapshot,
+    apply(record){if(record.stage==='pose'){sewn.apply(record,below());settling=true}else still.apply(record);wake()},
+    skip(error){if(still.needed||!sewn?.needed)still.skip(error);else sewn.skip(frame,error,below());wake()},
+    get failure(){return still.failure??sewn?.failure},
+    get needed(){return still.needed||!!sewn?.needed},
+    get preview(){return still.preview}
+  }:still
+  function sewingJob(cutting){
+    const key=physical,record=item.drape,job=cutting?sewn.input(item,design,layer):sewn.settling(item,design,layer,frame,under())
+    return {...job,key,valid:()=>!disposed&&key===physical&&record===item.drape&&!held&&
+      (cutting||samePose(job.rotations,frame.rotations))}
+  }
   function bakeInput(){
+    if(sewn)return sewingJob(true)
     const key=drapeKey(cutId,item,design,bands),record=item.drape,base=anchors.slice()
     const rotations=frame.rotations.slice(),extra=[...pins.keys()]
     const positions=base.slice()
@@ -315,7 +351,7 @@ export function createLoose(body,item,frame,{refresh,layer=0,identity}={}){
   // a ready-to-draw mesh immediately even when a caller only requests a still.
   build(shapeKey())
   draw.sync()
-  return {group,update,pick,pull,pin,bakeInput,rest:still,get baked(){return !!applied&&applied===item.drape&&applied.key===physical},pinIndices:()=>Array.from(pins.keys()),release,repair,reset,dispose,diagnostics,
+  return {group,update,pick,pull,pin,bakeInput,rest,restInput:()=>sewn?sewingJob(still.needed):bakeInput(),get baked(){return !!applied&&applied===item.drape&&applied.key===physical},pinIndices:()=>Array.from(pins.keys()),release,repair,reset,dispose,diagnostics,
     contact:waist.contact,elasticEdges:waist.elasticEdges,
     get active(){return group.visible&&(!!held||awake>0)},get cloth(){return cloth}}
 }

@@ -24,6 +24,8 @@ export function sliders(h,split=false,includeGroom=false){
     add(id,label,group,[h.values?.[id]??allPresets[h.preset]?.values?.[id]??0],null,true)
   }
   for(const [region,items] of Object.entries(anatomy)){
+    // Folds and sagging come from the user, a photo fit would mistake shadows for them.
+    if(region==='Age')continue
     for(const {id,label,structural,frame,groom} of items){
       if((groom&&!includeGroom)||id.startsWith('pivot')||id.endsWith('Glide'))continue
       const read=k=>h.anatomy?.[k]?.[id]??0

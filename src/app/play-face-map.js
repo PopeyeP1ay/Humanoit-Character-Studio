@@ -27,7 +27,7 @@ export function manualTongue(names,values){
 export function scoreMap(categories=[]){const result={};for(const c of categories)if(typeof c.categoryName==='string')result[c.categoryName]=sat(c.score);return result}
 export function facialMapping(names){
   const ids=new Map(names.map((n,i)=>[n,i])),active=links.filter(([,n])=>ids.has(n)).map(([source,n,g])=>[source,ids.get(n),g])
-  return {count:active.length,apply(raw,base,scores,neutral={},gain=1,swap=false){
+  return {count:active.length,sources:new Set(active.map(([source])=>source)),apply(raw,base,scores,neutral={},gain=1,swap=false){
     raw.set(base);for(const [key,id,g] of active){
       const source=swap?key.replace(/Left$|Right$/,x=>x==='Left'?'Right':'Left'):key
       const floor=sat(neutral[source]??0),v=sat(scores[source]??0)

@@ -1,3 +1,4 @@
+import {solvesPattern} from './preview-outfit.js'
 import {cutKey,drapeKey,fitKey,readDrape,packDrape} from '../clothing/drape.js'
 import {samePose} from '../clothing/rest-fit.js'
 import {fittedBandKeys} from '../clothing/contact.js'
@@ -32,7 +33,7 @@ export async function previewCloth({body,items,model,rebuild},samples,layouts,pr
   const parts=[]
   let layer=0
   for(const item of items.slice().reverse()){
-    if(item.pattern){
+    if(solvesPattern(item)){
       const pattern=meshPattern(item.pattern,{body,frame:model,item,layer})
       const cloth=patternSurface(pattern,item)
       const display=displayMesh(cloth,pattern)

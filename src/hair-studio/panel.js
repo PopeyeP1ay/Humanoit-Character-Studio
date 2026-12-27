@@ -122,6 +122,11 @@ export function hairPanel(ctx,colors){
       data=await cleanBust(file,key,abort.signal,generated,studio.scalpRadius)
     }else data=file==='sample'?example():await readWig(file)
     if(!data||!alive())return
+    if(data.groom){
+      await preview(data.groom,data.data,file.name,data.color,false)
+      ctx.notify('Converted '+Object.keys(data.zones).join(', ').toLowerCase())
+      return
+    }
     const fit={...fitDefaults,...data.fit}
     if(data.up)fit.up=data.up
     const checkPlacement=!key&&file!=='sample'&&!data.fit
@@ -226,9 +231,9 @@ export function hairPanel(ctx,colors){
     area.append(createPanel(ctx,ui,(file,key)=>load(file,key,true),abort.signal,fromPortrait))
     if(!preference('hideResearchHair'))area.append(proceduralDesigner())
     const local=div('stack',
-      button('Clean mannequin GLB',guard(ctx,async()=>load(await readFile('.glb'),'lime')),'Scan','secondary fill'),
+      button('Open a 3D head',guard(ctx,async()=>load(await readFile('.glb'),'lime')),'Scan','secondary fill'),
       button('Try a practice wig',guard(ctx,()=>load('sample')),'Box','secondary fill'))
-    area.append(section(ctx,'Legacy mesh tools',[local]))
+    area.append(section(ctx,'From a 3D model',[info('Convert a GLB head with green skin into editable hair, mustache and beard strands.'),local]))
     return area
   }else{
     // Mount only the candidate on the current head. Saving the project,

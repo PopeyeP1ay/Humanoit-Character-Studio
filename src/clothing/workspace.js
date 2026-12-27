@@ -13,6 +13,7 @@ import {bakeProjectDrape} from './project-bake.js'
 import {canAutoFit} from './cloth-host.js'
 import {currentCompanion} from '../platform/companion.js'
 import {settlePattern} from './nedo.js'
+import {sewGarment} from './sewing-frame.js'
 import {solveDrape,packDrape} from './drape.js'
 import {createLayer,underLayer} from './layers.js'
 import {garmentPreview} from './tailored.js'
@@ -47,6 +48,7 @@ export function clothingWorkspace(ctx){
     }
     lightLayers(parts,preview)
   }
+  let shadedAt=0
   const hairFit=fittedOutfit(ctx,records)
   const selected=()=>selectedGarment(ctx.s.wardrobe)
   const editing=()=>ctx.s.engine==='epic'&&ctx.tab==='Clothing'
@@ -74,7 +76,11 @@ export function clothingWorkspace(ctx){
   const tests=garmentTests(ctx,{records,selected,canInteract,dragging:()=>gestures?.dragging,
     redraw:()=>stage.update(ctx.dynamics.update(ctx.model),ctx.s.look)})
   const resting=restQueue({
-    instances:()=>instances().filter(({item})=>canAutoFit(item)),
+    // Clothes settle from the skin outwards, each on the layer below.
+    instances:()=>{
+      const order=ctx.s.wardrobe?.items??[]
+      return instances().filter(({item})=>canAutoFit(item)).sort((a,b)=>order.indexOf(b.item)-order.indexOf(a.item))
+    },
     allowed:()=>shown()&&!ctx.motion.active&&!ctx.motion.dynamic&&!bake&&!previewGroup,
     // Hold completed drapes during a foot lift. Refresh would otherwise
     // refit the outfit to the inspection pose and replace its preview.
@@ -82,32 +88,36 @@ export function clothingWorkspace(ctx){
     async solve(item,snapshot,signal){
       const {positions,stats}=await solveStill(item,snapshot,signal,{interactive:false})
       const result=packDrape(snapshot,positions)
-      if(item.pattern)result.backend=stats.backend
+      if(snapshot.stage)result.stage=snapshot.stage
+      else if(item.pattern)result.backend=stats.backend
       if(stats.optimizer)result.optimizer=stats.optimizer
       return result
     },
     redraw(item,result){
       refresh()
-      ctx.cacheClothPreview(item.id,result)
+      if(result.stage!=='pose')ctx.cacheClothPreview(item.id,result)
     },
     status:()=>ctx.repaint(),
-    failed(error,item){console.warn('NeDO preview · '+item.name,error)}
+    failed(error,item){console.warn('Cloth preview · '+item.name,error)}
   })
   async function solveStill(item,snapshot,signal,{rebuild=false,interactive=true,report}={}){
+    // The hang in a new pose is a quick finish. Leave the view clear.
+    if(snapshot.stage==='pose')return sewGarment(snapshot.sew,signal)
     // Show the job that owns the solver, independent of the inspector selection.
     const label=span('','Queued'),percent=span()
-    const bar=attr(h('progress'),{max:100,'aria-label':'Baking '+item.name})
+    const bar=attr(h('progress'),{max:100,'aria-label':(snapshot.sew?'Sewing ':'Baking ')+item.name})
     const hud=div('dynamic-progress cloth-progress',div('split',label,percent),div('cloth-name',item.name),bar)
     ctx.dom.host.parentElement.append(hud)
     const remove=()=>hud.remove()
     signal.addEventListener('abort',remove,{once:true})
     function progress(value){
       bar.value=Math.min(99,Math.round(value*100))
-      label.textContent=value>=1?'Finishing cloth':'Baking cloth'
+      label.textContent=value>=1?'Finishing cloth':snapshot.sew?'Sewing garment':'Baking cloth'
       percent.textContent=bar.value+'%'
       report?.(bar.value)
     }
     try{
+      if(snapshot.sew)return await sewGarment(snapshot.sew,signal,progress)
       if(!interactive&&item.pattern&&!canAutoFit(item)){
         await currentCompanion()?.checkNative(signal,['garment'])
         signal.throwIfAborted()
@@ -148,7 +158,8 @@ export function clothingWorkspace(ctx){
         return result
       }
       const {stats}=result
-      ctx.notify(item.name+' · NeDO · '+(stats.device||'CPU')+' · '+(stats.cached?'Cached':stats.seconds+' s')+' · '+stats.meanMovementMm.toFixed(1)+' mm average movement')
+      if(item.pattern?.tailor)ctx.notify(item.name+' · Sewn in '+stats.seconds+' s')
+      else ctx.notify(item.name+' · NeDO · '+(stats.device||'CPU')+' · '+(stats.cached?'Cached':stats.seconds+' s')+' · '+stats.meanMovementMm.toFixed(1)+' mm average movement')
       return result
     }catch(e){
       if(job.controller.signal.aborted||e.name==='AbortError')return {status:'cancelled'}
@@ -392,7 +403,8 @@ export function clothingWorkspace(ctx){
     }
     if(animated)return underLayer(look,items)
     if(!publication&&!ctx.motion.active&&!running&&!bake&&!dt&&!gestures?.dragging)trimHidden(items)
-    shadeOutfit()
+    // Shading between layers changes little from one frame of a motion to the next.
+    if(!frame.playFastCloth||performance.now()-shadedAt>400){shadeOutfit();shadedAt=performance.now()}
     schedule()
     if(!publication&&look.hair==='studio'&&!look.bodyEditing&&(!dt||!request))hairFit.remember(frame)
     return underLayer(look,items)
@@ -550,13 +562,13 @@ export function clothingWorkspace(ctx){
     tools.run.disabled=!testing&&!bake&&(tools.reset.disabled||animate&&(!item.visible||ctx.comparing))
     if(markers)markers.hidden=!editing()||toolbar.hidden
     const playing=animate?testing:item?.pattern?!!bake:running||!paused&&instances().some(r=>r.instance.active)
-    const label=animate?(playing?'Stop':'Play'):item?.pattern?(bake?'Cancel bake':'Bake drape'):playing?'Pause':'Simulate'
+    const label=animate?(playing?'Stop':'Play'):item?.pattern?(bake?'Cancel bake':item.pattern.tailor?'Save fit':'Bake drape'):playing?'Pause':'Simulate'
     if(tools.run.textContent!==label){
       tools.run.replaceChildren(icon(playing?animate?'Square':'Pause':'Play'),span('',label))
       tools.run.setAttribute('aria-label',label)
     }
     tools.run.title=animate?(playing?'Stop animation and return to the fitting pose':'Play the Body Dynamic routine and test the fabric'):
-      item?.pattern?'Settle this pattern with NeDO':'Run or pause the drape simulation'
+      item?.pattern?.tailor?'Sew this garment and keep the result in the project':item?.pattern?'Settle this pattern with NeDO':'Run or pause the drape simulation'
     pressed(tools.run,playing)
     ctx.dom.host.dataset.garmentTool=editing()?mode:''
   }

@@ -1,6 +1,7 @@
 import {setFaceIdentity} from './face-recipe.js'
 import {settings as groomSettings} from '../hair-studio/curves.js'
 import {bodyPreset,donorsFor} from './studio-presets.js'
+import {amosCard,growAmosHair} from '../content/amos.js'
 import {applyRecommendedFill,copyPreviewStyle} from './preview-styles.js'
 import {dnaKind,readIdentity,fingerprint} from '../epic/identity-files.js'
 import {prepareEyeSurfaces} from '../portrait/eye-accessories.js'
@@ -42,6 +43,7 @@ export function stateFor(id,engine,library,prev){
     if(Object.keys(state.targets).length)state.solved=Array.from(entry.raw)
   }else if(body){
     if(body.fit==='petite')petiteCard(state,body)
+    if(body.character==='amos')amosCard(state)
     if(body.pose)state.pose=body.pose
     if(body.angles)state.angles=clone(body.angles)
     if(body.digits)Object.assign(state.digits,clone(body.digits))
@@ -61,8 +63,10 @@ export function stateFor(id,engine,library,prev){
 
 // Only opening a full starter resolves optional installed content. Previews,
 // applying a part and reopening an archive never fetch or replace a groom.
-export async function openPreset(id,engine,library,{previous,onWarning}={}){
+export async function openPreset(id,engine,library,{previous,shown,onWarning}={}){
   const state=stateFor(id,engine,library,previous)
+  if(bodyPreset(state.preset)?.character==='amos')try{await growAmosHair((await engineFor(engine)).root,state,shown)}
+  catch(error){onWarning?.('Amos opened without his beard. '+error.message)}
   const hair=bodyPreset(state.preset)?.hair
   if(hair?.packageId){
     try{

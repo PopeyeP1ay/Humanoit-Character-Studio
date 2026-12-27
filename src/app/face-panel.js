@@ -140,7 +140,7 @@ export function headPanel(ctx){
       button('Iris color and texture',()=>ctx.switchTab('Eyes',false,'Iris'),'Palette','secondary fill'),
       button('Eye shape and lids',()=>ctx.switchTab('Eyes',false,'Shape'),'Focus','secondary fill'),
       button('Gaze and blinks',()=>ctx.switchTab('Eyes',false,'Motion'),'Eye','secondary fill')]))
-    for(const key of ['Upper jaw','Lower jaw']){
+    for(const key of ['Age','Upper jaw','Lower jaw']){
       panel.append(section(ctx,key,[button('Edit each side',()=>selectPrecision(ctx,key),'SlidersHorizontal','secondary fill'),...pairedRows(anatomy[key])],false))
     }
     const region=ctx.reliefRegion||head.gizmos[0].id
@@ -156,11 +156,13 @@ export function headPanel(ctx){
   }
   if(ctx.sub==='Expression'){
     const anime=ctx.s.look.animeFace&&activePipeline(ctx.s.look).id==='anime'
-    const presets=div('chip-grid')
+    const presets=div('chip-grid'),groups=new Map()
     for(const [id,e] of Object.entries(head.expressionPresets)){
       if(anime&&!['neutral','smile','laugh','surprise','blink'].includes(id))continue
       const b=button(e.label,()=>ctx.edit(s=>{s.head.expression={...e.values};s.head.rawExpression={}},'commit',{panel:true}),'','chip')
-      b.dataset.id=id;presets.append(b)
+      b.dataset.id=id
+      if(e.group){if(!groups.has(e.group))groups.set(e.group,div('chip-grid'));groups.get(e.group).append(b)}
+      else presets.append(b)
       ctx.watch(()=>pressed(b,JSON.stringify(ctx.s.head.expression)===JSON.stringify(e.values)&&!Object.keys(ctx.s.head.rawExpression).length))
     }
     const target=gazePad(()=>ctx.s.head.expression,(x,y,phase)=>ctx.edit(s=>setGaze(s.head,x,y),phase))
@@ -181,6 +183,8 @@ export function headPanel(ctx){
       finally{install.disabled=false}
     },'Download','secondary fill')
     const panel=div('param-body',div('pad stack',titleRow('Preview expression'),presets,target.root,ctx.eyes.control),
+      section(ctx,'More expressions',[...groups].flatMap(([name,chips])=>[h('p','hint',name),chips]),true),
+      section(ctx,'Tongue',head.expressions.filter(c=>c.group==='Tongue').map(c=>component(ctx,c,s=>s.head.expression,{aria:c.group+' '+c.label})),true),
       section(ctx,'Brow motion',!tables[atlasKey]?[anatomySetup,...(web&&!nativePack()?[]:[install])]:[
         toggle('Simulate upper-face tissue',ctx.s.head.tissue===true,v=>set('tissue',v)),
         info(ctx.s.head.tissue===true?'Furrow, Question and the Brow muscles sliders contract tissue beneath the skin. Direct rig controls still move joints.':'Brow muscles drive the joint rig. Enable tissue simulation for muscle contraction and sliding.'),
@@ -191,7 +195,7 @@ export function headPanel(ctx){
         button('Fit brow motion from photo',()=>pickBrowMotion(ctx),'Image','secondary fill'),
         info('Use a neutral Front reference, then choose a second photo of the same face making an expression from the same angle. Fitting enables tissue simulation.')
       ],true),
-      grouped(head.expressions,c=>component(ctx,c,s=>s.head.expression,{aria:c.group+' '+c.label})))
+      grouped(head.expressions.filter(c=>c.group!=='Tongue'),c=>component(ctx,c,s=>s.head.expression,{aria:c.group+' '+c.label})))
     const raw=head.rawControls
     const key=raw.includes(ctx.rawKey)?ctx.rawKey:raw[0];ctx.rawKey=key
     const index=raw.indexOf(key)

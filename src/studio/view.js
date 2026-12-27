@@ -54,6 +54,11 @@ export function cameraTools(stage,host){
   function stop(){
     token++;cancelAnimationFrame(raf);spin=false
   }
+  // Move along with a travelling character, whatever angle was chosen.
+  function shift(x,z){
+    for(const p of [orbit.target,stage.camera.position,goal,from]){p.x+=x;p.z+=z}
+    orbit.update();render()
+  }
   function save(crop,side){
     const {position,up}=stage.camera
     const view={position:position.toArray(),target:orbit.target.toArray(),crop,side}
@@ -261,5 +266,5 @@ export function cameraTools(stage,host){
   }
   const onStart=()=>{stop();stage.onInteraction?.()}
   orbit.addEventListener('start',onStart)
-  return {focus,detail,orient,rotate,pan,zoom,stop,name,turntable,save,restore,get spin(){return spin},dispose(){stop();orbit.removeEventListener('start',onStart)}}
+  return {focus,shift,detail,orient,rotate,pan,zoom,stop,name,turntable,save,restore,get spin(){return spin},dispose(){stop();orbit.removeEventListener('start',onStart)}}
 }

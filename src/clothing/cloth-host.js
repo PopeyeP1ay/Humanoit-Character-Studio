@@ -3,7 +3,8 @@ import {web} from '../platform/host.js'
 
 export const garmentURL='/api/clothing/nedo/garment'
 export const supportedBackend=backend=>backend==='metal'||backend==='cuda'||backend==='cpu'
-export const canAutoFit=item=>!web||companionEnabled(item.pattern?'garment':'cloth')
+// Made-to-measure garments are sewn in the page itself.
+export const canAutoFit=item=>!!item.pattern?.tailor||!web||companionEnabled(item.pattern?'garment':'cloth')
 
 // Reading a cached solve must never start a device probe. Web pairing
 // supplies a last-known backend to both realms. The local Vite service

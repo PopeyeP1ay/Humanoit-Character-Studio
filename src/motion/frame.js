@@ -12,8 +12,9 @@ import {normals} from '../math/mesh.js'
 import {facePlayer} from './face-player.js'
 import {digitControls} from '../extremities/controls.js'
 import {createRetargeter} from './retarget.js'
+import {openMouth} from '../head/mouth.js'
 
-export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true,captureLocal=false,ground=!clip.external,retargeter=createRetargeter,previewLift=null,relaxFeet=true}={}){
+export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true,captureLocal=false,ground=!clip.external,retargeter=createRetargeter,previewLift=null,relaxFeet=true,yielding=null,mouth=null,sceneSoft=null}={}){
   const bodyMoves=!!clip.body&&bodyTrack
   const face=!clip.footTest&&(!clip.external||clip.face)&&faceTrack&&facePlayer(body,model,s.head,bodyMoves)
   const sample=clip.sampler({rig:body})
@@ -25,13 +26,18 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
     (bodyMoves&&clip.footTest&&footTestSolver(body,model,s,rig,clip))
   const d=new Float64Array(body.jointNames.length*9)
   const shades=new Float32Array(model.positions.length)
-  let frame,at
+  let frame,at,spare=null
+  const opened=new Float32Array(263)
   const relax=relaxFeet&&bodyMoves&&!capture&&!captureLocal&&airToes(body,model,s.digits)
+  // The scene moves soft regions itself, after contact and with the character's path.
   const physics=bodyMoves?softBodyMotion(body,model.rest):null
   function pose(time,seek=false){
     const keys=sample(time)
     if(expression)expression(keys.raw,time,clip.length)
-    const surface=face&&face(keys.raw)
+    // Something between the lips opens the mouth, over any expression.
+    const wide=mouth?.()
+    const speak=wide?face||(spare??=facePlayer(body,model,s.head,bodyMoves)):face
+    const surface=speak&&speak(wide?openMouth(body.head.rawControls,face?keys.raw:model.head.raw,wide,opened):keys.raw)
     let current
     if(bodyMoves){
       d.fill(0)
@@ -48,13 +54,15 @@ export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true
         for(let i=1;i<result.joints.length;i+=3)result.joints[i]+=lift
         if(result.skinMatrices)for(let i=7;i<result.skinMatrices.length;i+=12)result.skinMatrices[i]+=lift
       }
-      physics?.apply(result,time,seek)
+      if(!sceneSoft?.())physics?.apply(result,time,seek)
       current={...model,...result,seated:!!seated,planted:clip.planted,rightToe:clip.rightToe,rest,restPositions:rest.positions,head:rest.head}
       if(keys.stance!=null)current.stance=keys.stance
       if(keys.pupil!=null)current.pupil=keys.pupil
     }else current=surface?{...model,...surface}:model
     if(current!==model)current.normals=normals(current.positions,body.triangles,shades)
     if(relax)current=relax(current,true)
+    // Other characters press on the body and hold its limbs.
+    if(yielding&&bodyMoves)current=yielding(current)
     at=time;frame=current
     return frame
   }

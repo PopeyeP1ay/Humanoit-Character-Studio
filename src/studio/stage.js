@@ -101,7 +101,11 @@ export async function createStage(host,body,{panOnDrag=false}={}){
   const figure=await createFigure(body),wire=createWire(body,figure.mesh)
   figure.surface.material.addEventListener('bodytexture',()=>render())
   const seat=studioSeat(body)
-  scene.add(figure.group,wire.lines,seat.group)
+  // Guides and seat follow the character when the scene layout places it.
+  const extras=new T.Group()
+  extras.add(wire.lines,seat.group)
+  scene.add(figure.group,extras)
+  let placeScene=null,withScene=false
   let state,appearance,ready=false,reference=null,sequence=0
   let pipeline,pipelineDraft
   function previewPipeline(draft){
@@ -238,6 +242,8 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     // Stills, board views and library portraits use their full detail.
     const lens=camera
     lens.userData.studioViewport=!studioOnly
+    placeScene?.({nodes:reference?[]:[figure.group,extras],floor:reference?null:floor.floor,
+      others:!reference&&!preview&&(!studioOnly||withScene),still:studioOnly})
     try{
       if(!studioOnly)for(const fn of onBeforeViewport)fn(renderer,scene,lens)
       if(preview&&!studioOnly){quality.cancel();preview()}
@@ -306,6 +312,12 @@ export async function createStage(host,body,{panOnDrag=false}={}){
       baseDistance=next
       orbit.update();render()
     }
+  }
+  // One layout owns where scene entities and the live figure are drawn.
+  function setLayout(fn){
+    placeScene=fn
+    if(fn)return
+    for(const node of [figure.group,extras]){node.position.set(0,0,0);node.quaternion.identity();node.scale.set(1,1,1);node.visible=true}
   }
   function clearComparison(){
     sequence++
@@ -408,7 +420,9 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     preview=draw
     if(cropGate)layoutGate()
   }
-  return {renderer,quality,setPreview,get camera(){return camera},setProjection,setLens,setOptics,padding,orbit,scene,frame,render,update,previewSurface,onRender,onUpdate,onBeforeViewport,light,floor,figure,compare,clearComparison,
+  return {renderer,quality,setPreview,setLayout,
+    // Project thumbnails show one character. A viewport capture shows the scene.
+    set withScene(value){withScene=value},get camera(){return camera},setProjection,setLens,setOptics,padding,orbit,scene,frame,render,update,previewSurface,onRender,onUpdate,onBeforeViewport,light,floor,figure,compare,clearComparison,
     setCropDepth,get cropDepth(){return cropDepth},get cropGate(){return cropGate},
     get floors(){return reference?[floor.floor,reference.floor.floor]:[floor.floor]},
     get pipeline(){return pipeline},previewPipeline,

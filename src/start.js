@@ -20,18 +20,9 @@ async function start(){
   if(entry==='editor'){
     // Existing preset, project and automation links still open directly.
     const home=location.pathname.endsWith('/')||location.pathname.endsWith('/index.html')
-    const url=new URL(location.href)
-    const coffee=url.searchParams.get('coffee')
-    const returned=coffee==='thanks'||coffee==='cancelled'
-    if(returned){
-      url.searchParams.delete('coffee')
-      url.searchParams.delete('tier')
-      url.pathname='/'
-      history.replaceState(history.state,'',url)
-    }
-    if(returned||home&&!location.search){
+    if(home&&!location.search){
       const {welcome}=await import('./app/welcome.js')
-      choice=await welcome(coffee==='thanks')
+      choice=await welcome()
     }
     // Reload during engine startup must still point to the selected file.
     // Never serialize an external file or a thumbnail into history.

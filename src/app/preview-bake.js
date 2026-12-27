@@ -1,6 +1,6 @@
 import {footMotionInputs} from '../motion/foot-material.js'
 import {attachPack} from '../platform/pack-reader.js'
-import {motionOutfit} from '../motion/preview-outfit.js'
+import {motionOutfit,solvesPattern} from '../motion/preview-outfit.js'
 import {captureTake} from '../motion/take.js'
 import {fitKey,fullFitKey} from '../clothing/drape.js'
 import {garmentBackend,garmentDevice,garmentKey,rememberBackend,pulloverOptimizer,pulloverKey,
@@ -61,7 +61,7 @@ export function previewBake(ctx,swap,failed,live=liveRoutine){
       bodyVersion:clip.bodyVersion,bakeVersion:clip.bakeVersion,
       groom:{settings:ctx.s.look.groom,scale:model.head.scale,lockKey:clip.hairKey,rig}}
     const raw=await previewBodyKey(input,[routines[template],clip.fps,clip.stride,clip.keys])
-    const body=pulloverKey(input.items.some(item=>item.pattern)?garmentKey(raw):raw,
+    const body=pulloverKey(input.items.some(solvesPattern)?garmentKey(raw):raw,
       input.items.some(item=>usesPulloverGrid(item.type)))
     if(body!==clip.key||await previewHairKey(input,body)!==clip.trackKey)return null
     const channels=await loadLockClipChannels(clip,rig.frames.centers.length/3*4)
@@ -191,7 +191,7 @@ export function previewBake(ctx,swap,failed,live=liveRoutine){
         client=connection=jobs.acquire(key,()=>{
           const input=previewInput(ctx,template)
           input.rebuild=rebuild
-          if(!timeline&&input.items.some(item=>item.pattern))input.garmentBackend=garmentBackend()
+          if(!timeline&&input.items.some(solvesPattern))input.garmentBackend=garmentBackend()
           if(!timeline&&input.items.some(item=>usesPulloverGrid(item.type)))input.pulloverOptimizer=pulloverOptimizer()
           if(timeline){
             input.fullTake=fullTake

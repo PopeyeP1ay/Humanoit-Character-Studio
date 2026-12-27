@@ -50,10 +50,55 @@ function smooth(value){
   return x*x*(3-2*x)
 }
 
+// The rig's own tongue controls stop at the teeth. This carries the tongue on:
+// out over the lower incisors and the lip, then down. It works in the frame of
+// the lower jaw, on the already fitted shape, and changes nothing at rest.
+// `gap` is the distance between the incisors, in metres.
+const rootZ=.070,tipZ=.111,edge=.106
+export function tongueReach(read,gap,centreX=0){
+  const signed=(a,b)=>read(b)-read(a)
+  const out=read('tongueOut')*smooth((gap-.002)/.008),back=read('tongueIn')*(1-read('tongueOut'))
+  const wide=signed('tongueNarrow','tongueWide'),thick=signed('tongueThin','tongueThick')
+  const lift=signed('tongueDown','tongueUp'),curl=signed('tongueTipDown','tongueTipUp')
+  const side=signed('tongueRight','tongueLeft'),roll=read('tongueRoll')
+  if(![out,back,wide,thick,lift,curl,side,roll].some(v=>Math.abs(v)>1e-4))return null
+  // Sample the middle line once. It leaves flat, clears the teeth and the lip and
+  // then follows gravity, or the direction it is told to take.
+  const length=out*(.046+.009*Math.max(-1,Math.min(1,(wide+thick)/2))),steps=48,end=tipZ+.055,line=[]
+  let z=rootZ,y=0,x=0
+  for(let i=0;i<=steps;i++){
+    const t=rootZ+(end-rootZ)*i/steps,step=(end-rootZ)/steps
+    const free=smooth((t-.129)/.022),tip=smooth((t-(tipZ+length-.022))/.022)
+    // Inside, the palate leaves room for a small bend only.
+    const inside=.30+.70*out
+    const pitch=out*(-1.12*free+.62*lift*smooth((t-.112)/.040)+.25*Math.max(0,lift)*free)+(1.15*curl*tip+(1-out)*.22*lift*smooth((t-.082)/.02))*inside
+    const yaw=side*(.62*smooth((t-.098)/.03)*out+.20*smooth((t-.080)/.025)*(1-out))
+    if(i){z+=step*Math.cos(pitch)*Math.cos(yaw);y+=step*Math.sin(pitch);x+=step*Math.sin(yaw)}
+    line.push({t,z,y,x,pitch,yaw})
+  }
+  return p=>{
+    const s=smooth((p.z-rootZ)/(tipZ-rootZ))
+    if(!s)return p
+    const mid=1.539-.007*Math.min(1,(p.z-rootZ)/(tipZ-rootZ)),t=Math.min(end,p.z+length*s-.013*back*s)
+    const at=Math.max(0,Math.min(steps-1e-6,(t-rootZ)/(end-rootZ)*steps)),i=Math.floor(at),k=at-i,a=line[i],b=line[i+1]
+    const mix=key=>a[key]+(b[key]-a[key])*k,past=smooth((t-edge)/.012)*out
+    // The arches hold the tongue sideways inside. Outside it is free.
+    const room=.12+.88*past,across=(p.x-centreX)*(1+s*(.34*wide*room+(.10+.55*roll)*past))*(1-.42*out*smooth((t-(tipZ+length-.017))/.017)**2)
+    const height=(p.y-mid)*(1+s*(.55*thick*room-.24*past))+roll*s*past*Math.min(.0045,22*across*across)
+    // Rise over the edge of the teeth. The lip carries it from there.
+    const rise=(.0125+.006*Math.max(0,-lift))*out*smooth((t-.080)/.024)
+    const pitch=mix('pitch'),yaw=mix('yaw')
+    p.z=mix('z')-height*Math.sin(pitch)-across*Math.sin(yaw)*s
+    p.y=mid+mix('y')+rise+height*Math.cos(pitch)
+    p.x=centreX+mix('x')+across*(1-s+s*Math.cos(yaw))
+    return p
+  }
+}
+
 // Fit the animated tongue and the adjoining oral lining in the posed
 // jaw frames. The source animation stays untouched. Both the viewport
 // and the exported expression targets read the same fitted points.
-export function tongueFit(head,points,[upper,lower],shape){
+export function tongueFit(head,points,[upper,lower],shape,{read,free=false}={}){
   const [roof,floor]=corridor(shape)
   const local=jawMatrix(head.layout.jaws[1],points).invert()
   const toUpper=upper.clone().invert().multiply(lower)
@@ -65,6 +110,9 @@ export function tongueFit(head,points,[upper,lower],shape){
   const slide=Math.hypot(motion.x,Math.max(0,motion.z-.111))
   const pressure=smooth((slide-.0003)/.007)
   const opening=(1-pressure)*smooth((1.536-motion.y-.003)/.010)
+  const names=head.layout.controls
+  read??=key=>names&&head.raw?head.raw[names.indexOf(key)]??0:0
+  const reach=tongueReach(read,free?.02:1.536-motion.y,centre.x)
   // Contract only the outer part of a cross-section. The curve and
   // its first derivative are continuous where contact starts.
   function limit(p,band){
@@ -119,6 +167,11 @@ export function tongueFit(head,points,[upper,lower],shape){
     const back=1-smooth((p.z-.068)/.034)
     const flank=(p.x-centre.x)/.016
     p.y+=opening*back*(.00046-0.00375*flank*flank)
+    // Only the tongue itself, not the floor and the walls of the mouth.
+    if(reach&&head.layout.toothUV[2*id+1]>.40){
+      const tongue=smooth((head.layout.toothUV[2*id+1]-.40)/.022)
+      raw.copy(p);p.lerp(reach(raw),tongue)
+    }
     return p.applyMatrix4(lower)
   }
 }

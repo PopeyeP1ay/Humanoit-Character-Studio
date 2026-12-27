@@ -59,7 +59,9 @@ export function ensureModel(id){
     const status=await packageStatus()
     if(status.installed.includes(id))return true
     const {characterSetup}=await import('./character-setup.js')
-    const result=await characterSetup({referenceOnly:web&&!nativePack()})
+    const item=managed[id]
+    const only=item.separate?[id,...item.needs??[]]:null
+    const result=await characterSetup({referenceOnly:web&&!nativePack(),only})
     return !!result?.verified.includes(id)
   })().finally(()=>jobs.delete(id)))
   return jobs.get(id)

@@ -58,7 +58,7 @@ function materialMap(pixels,w,h,name,srgb=false){
   tex.generateMipmaps=true;tex.needsUpdate=true
   return tex
 }
-export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
+export function bakeOutfit(stage,geometry,resolution=2048,{tile=null,fitting=false}={}){
   const {figure,renderer}=stage,{surface,body}=figure
   const mode=stage.look.shade
   const tiles=body.engine==='epic'?2:1
@@ -68,6 +68,8 @@ export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
   for(const [key,attr] of Object.entries(surface.attributes))uvMesh.setAttribute(key,expandAttribute(attr,body.baseIndex))
   const uniforms={...surface.uniforms,bakeOutput:{value:0},separateMaps:{value:single},bakeTile:{value:new T.Vector2(single?tiles:1,tile??0)},clayMode:{value:mode==='clay'?1:0}}
   const mat=new T.ShaderMaterial({
+    // Characters in the scene keep the fitting suit seen in the editor. Exports do not.
+    ...(fitting?{defines:{STUDIO_PREVIEW:1}}:{}),
     uniforms,depthTest:false,depthWrite:false,side:T.DoubleSide,
     vertexShader:surface.attrs+`
       uniform vec2 bakeTile;

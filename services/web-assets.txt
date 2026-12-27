@@ -19,10 +19,13 @@ humanoit-favicon.png
 humanoit.png
 licenses/BodyParts3D.txt
 licenses/Dependencies.txt
+licenses/FashionCraft.txt
+licenses/InstantHMR.txt
 licenses/GroomLab-LICENSE.txt
 licenses/GroomLab-NOTICE.txt
 licenses/Humanoit.txt
 licenses/MediaPipe.txt
+licenses/Mesh2Hair.txt
 licenses/Native-Web.txt
 licenses/NixieFX.txt
 licenses/OpenRigLogic.txt
@@ -31,6 +34,7 @@ licenses/SeparableSSS.txt
 licenses/Unreal-Engine.txt
 licenses/index.html
 studio/micro-normal.bin
+thumbs/bodies/amos.webp
 thumbs/bodies/anime.webp
 thumbs/faces/anime.webp
 thumbs/faces/neutral.webp

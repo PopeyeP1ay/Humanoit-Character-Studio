@@ -96,3 +96,11 @@ test('a curled guide retains lateral bends after shoulder contact, with clearanc
   }
   assert.ok(fit([0])<fit([]))
 })
+
+test('A raised forearm can be left out, so the air behind it stays free',()=>{
+  const chest=box(0,1.35,0,.3,.3,.15),hand=box(0,1.45,.19,.06,.06,.04)
+  const solid=contactField([chest,hand]),free=contactField([chest,hand],undefined,[[[0,1.45,.19],[0,1.46,.19],.08]])
+  assert.ok(solid.gap(0,1.46,.12)<0)
+  assert.ok(free.gap(0,1.46,.12)>0)
+  assert.equal(free.gap(0,1.3,.05),contactField([chest]).gap(0,1.3,.05))
+})

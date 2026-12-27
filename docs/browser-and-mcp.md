@@ -212,7 +212,7 @@ The preview returns the welded `vertex`, number of vertices moved (`count`), lar
 
 ## Optional Stripe donations
 
-**Buy us coffee** sits at the right end of the editor toolbar. Opening it reads `GET /coffee/config`. Only **Continue to Stripe** posts a tier ID to `/coffee/checkout`. The [web server](../deploy/coffee.mjs) sets the USD amount and tags the session and payment with `app=humanoit`, `kind=coffee` and the tier. Stripe opens in a separate tab. The return page shows the launcher so the original project keeps its workspace lock. A donation unlocks nothing.
+This fork's editor has no donation button. The [web server](../deploy/coffee.mjs) keeps the upstream routes, which stay off unless a Stripe key is set. `/coffee/checkout` sets the USD amount and tags the session and payment with `app=humanoit`, `kind=coffee` and the tier. A donation unlocks nothing.
 
 The **Donate a custom amount** link and GitHub button open [a standalone form](https://humanoit.dev/donate). It accepts one-time USD amounts from $0.50 to $999,999.99 with up to two decimal places. The server validates the amount, creates a Humanoit-branded Stripe Checkout Session and redirects to Stripe. The shared account’s business name can still appear on receipts.
 

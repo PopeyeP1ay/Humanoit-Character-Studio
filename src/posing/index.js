@@ -76,6 +76,14 @@ export function createPoser(data,corrections){
     // matrix loses shear inherited from an ancestor, so expose exact local
     // channels on request before the world transforms are concatenated.
     result.localTRS=options.captureLocal?(local??=new Float64Array(10*count)):null
+    if(options.skeletonOnly){
+      // Joint channels only, for a character whose surface is skinned elsewhere.
+      result.localTRS=local??=new Float64Array(10*count)
+      d.set(options.channels)
+      correct.evaluate(d,q,rest.globals,options.correctives!==false,null)
+      forward(rest)
+      return result
+    }
     result.balancedShoulders=options.detail?.balancedShoulders===1
     result.skin=options.previewSkin??updateSkin(rest.globals,options.dynamicSkin!==false)
     if((poseId==='a'||options.amount===0)&&!options.angles&&!options.channels&&!options.poseOffsets){

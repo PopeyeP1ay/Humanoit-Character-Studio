@@ -40,6 +40,7 @@ import {readViewpoint} from '../studio/view.js'
 import {validateGroom,retiredCut} from '../hair-studio/curves.js'
 import {project,names,faceSettings,lookFor,presetsFor} from './models.js'
 import {donorsFor} from './studio-presets.js'
+import {validSmoke} from '../motion/smoking.js'
 import {poses as momentumPoses} from '../body/parameters.js'
 import {presets,poses} from '../epic/index.js'
 import {defaultRanges} from '../epic/ranges.js'
@@ -257,6 +258,7 @@ export function normalizeProject(input,library){
     if(sections?.surface?.chestBlend==null&&s.detail.armCap===-18)s.detail.armCap=legacyDetail.armCap
   }
   if('seamTension' in s.look)s.look.seamTension=clamp(Number(s.look.seamTension)||0,0,100)
+  if('smoke' in s.look&&(!s.look.smoke||!validSmoke(s.look.smoke)))delete s.look.smoke
   if('tailored' in s.look)s.look.tailored=s.look.tailored===true
   if('showFittingLayer' in s.look)s.look.showFittingLayer=s.look.showFittingLayer!==false
   for(const key of ['textureFullFrames','textureDirectX','textureOverrides'])if(key in s.look)s.look[key]=s.look[key]===true
@@ -530,6 +532,9 @@ export async function saveFace(row){
   await tx('assets','readwrite',t=>t.put({...face,updated:Date.now()},'face:'+face.id))
 }
 export const removeFace=id=>tx('assets','readwrite',t=>t.delete('face:'+id))
+// Portraits of the built-in faces are drawn on this computer and only kept here.
+export const getPortrait=key=>tx('assets','readonly',t=>t.get('portrait:'+key))
+export const savePortrait=(key,url)=>tx('assets','readwrite',t=>t.put({url},'portrait:'+key))
 
 // Browser presets live alongside the face library. Only explicit copies
 // made in This project are carried in the project archive.

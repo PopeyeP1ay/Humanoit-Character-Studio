@@ -1,6 +1,7 @@
 // Pattern coordinates are millimetres in the drafting plane (+y down). An
 // outgoing edge owns its quadratic control, elastic and pinned-edge settings.
 // Sewing references parametric spans, never indices in the simulation mesh.
+import {cuts,fits} from './tailor.js'
 import {attachmentPoints,copyTacks,validateTacks} from './pattern-tacks.js'
 export {meshPattern} from './pattern-mesh.js'
 export {updateAnchors,waistHeight} from './pattern-fit.js'
@@ -8,6 +9,7 @@ export {updateAnchors,waistHeight} from './pattern-fit.js'
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const num=(n,def=0,a=-50000,b=50000)=>Number.isFinite(n)?clamp(n,a,b):def
 const kinds=['skirt','shirt','dress','custom']
+const wraps=['torso','leg-l','leg-r','arm-l','arm-r']
 const mix=(a,b,t)=>a+(b-a)*t
 const lerp=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t)})
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
@@ -231,6 +233,7 @@ export function normalizePattern(value,kind='skirt',strict=false){
           return v
         })}
       for(const key of ['offsetX','offsetY','offsetZ','rotation'])if(Number.isFinite(p[key]))panel[key]=num(p[key],0,-5000,5000)
+      if(wraps.includes(p.wrap))panel.wrap=p.wrap
       if(p.layout)panel.layout={x:num(p.layout.x),y:num(p.layout.y)}
       if(p.spacing!==undefined)panel.spacing=p.spacing
       return panel
@@ -247,6 +250,9 @@ export function normalizePattern(value,kind='skirt',strict=false){
       return seam
     })
     const pattern={kind:kinds.includes(value.kind)?value.kind:kind,panels,seams,pins:value.pins.map(p=>({panel:p.panel,x:num(p.x),y:num(p.y)})),spacing:num(value.spacing,30,5,100)}
+    // Made-to-measure cuts remember how they were drafted.
+    if(value.tailor&&Object.hasOwn(cuts,value.tailor.cut)&&panels.every(p=>p.wrap))pattern.tailor={cut:value.tailor.cut,
+      fit:Object.hasOwn(fits,value.tailor.fit)?value.tailor.fit:'regular',length:num(value.tailor.length,100,60,140)}
     if(value.tacks?.length)pattern.tacks=copyTacks(value.tacks)
     if(pattern.kind==='skirt'&&value.block==='knife')pattern.block='knife'
     if(pattern.kind==='skirt'&&value.pleats){

@@ -8,7 +8,7 @@ import {exportGeometry,bakeOutfit} from './bake.js'
 import {readyGarmentMaps} from '../clothing/shader.js'
 import {withTearPixels} from '../clothing/tear-render.js'
 import {epicExportNotice} from '../epic/export-terms.js'
-import {garmentBinder,importBinder,garmentCoverage,garmentMaterials,garmentOwner,garmentName,compactGarment,refineExportSurface} from '../clothing/export.js'
+import {armRegions,garmentBinder,importBinder,garmentCoverage,garmentMaterials,garmentOwner,garmentName,compactGarment,refineExportSurface} from '../clothing/export.js'
 
 // Transform each world-space bind into a local transform without assuming
 // storage order. The exported pose is the bind pose, preserving sculpt and
@@ -52,14 +52,14 @@ function prepare(stage,...args){
   const collect=()=>prepareSource(stage,...args)
   return stage.figure.withSourcePortrait?stage.figure.withSourcePortrait(collect):collect()
 }
-function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
+function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[],fitting=false){
   const figure=stage.figure,b=figure.body,m=stage.model
   const out=new T.Group()
   out.name=title
   const {root,bones,skeleton}=assembly??posedRig(b,m)
   if(rigged)out.add(root)
   const g=exportGeometry(figure)
-  const material=rigged?bakeOutfit(stage,g,resolution):new T.MeshStandardMaterial({name:'Body'})
+  const material=rigged?bakeOutfit(stage,g,resolution,{fitting}):new T.MeshStandardMaterial({name:'Body'})
   if(rigged)skinSurface(g,b,m)
   if(!assembly&&m.refinement)refineExportSurface(g,m.refinement)
   const bind=(geometry,mat,name,garment=false)=>{
@@ -121,7 +121,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
           bindImport??=importBinder(b,g)
           bindImport(geometry,obj.fitSamples)
         }else{
-          bindCloth??=garmentBinder(g)
+          bindCloth??=garmentBinder(g,b.parents?armRegions(b):null)
           bindCloth(geometry)
         }
         if(item&&isFittedStocking(item)){
@@ -191,7 +191,7 @@ function prepareSource(stage,title,resolution,rigged,assembly,shapes,items=[]){
     return {out,garments,dispose}
   }catch(error){dispose();throw error}
 }
-export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarments}={}){
+export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarments,fitting=false,data,targets=null,finish=null}={}){
   await stage.figure.surface.library.ready()
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   let assembly,stats
@@ -218,7 +218,7 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
   }
   await readyGarmentMaps(stage.figure.group)
   const items=visibleGarments(state)
-  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items))
+  const {out,garments,dispose}=await withTearPixels(items,()=>prepare(stage,title,resolution,true,assembly,rig?.shapes,items,fitting))
   try{
     const animations=[]
     if(rig){
@@ -234,7 +234,17 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
       }
       await rig.progress?.('Writing animation rig…')
     }
+    finish?.(out)
+    // Simple face shapes for characters in the scene.
+    if(targets)out.traverse(mesh=>{
+      const list=mesh.isMesh&&!mesh.userData.ultrahumanGarment&&targets(mesh.name,mesh.geometry.attributes.position.count)
+      if(!list)return
+      mesh.geometry.morphAttributes.position=list.map(({name,delta})=>Object.assign(new T.BufferAttribute(delta,3),{name}))
+      if(list.every(l=>l.shade))mesh.geometry.morphAttributes.normal=list.map(({name,shade})=>Object.assign(new T.BufferAttribute(shade,3),{name}))
+      mesh.geometry.morphTargetsRelative=true;mesh.updateMorphTargets()
+    })
     if(garments.included.length||garments.omitted.length)out.userData.ultrahumanGarments=garments
+    if(data)Object.assign(out.userData,data)
     onGarments?.(garments)
     const credits=state?.engine==='epic'?epicExportNotice:[]
     const exporter=new GLTFExporter()

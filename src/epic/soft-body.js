@@ -190,8 +190,13 @@ export function cageMotion(body,rest,cages,joint){
   const q=new Quaternion(),t=vec(),rotation=new Quaternion(),translation=vec()
   let last,dir
   function apply(frame,time=0,seek=false){
-    q.fromArray(frame.rotations,4*driver).normalize().multiply(bind)
-    t.copy(root).applyQuaternion(q).negate().add(translation.fromArray(frame.joints,3*driver))
+    drive(rotation.fromArray(frame.rotations,4*driver).normalize(),translation.fromArray(frame.joints,3*driver),time,seek)
+    for(let i=0;i<cages.length;i++)transfer(cages[i],frame.positions,sim[i].offsets(),q,false)
+  }
+  // Follow a joint without a surface. The scene moves characters as a whole.
+  function drive(turned,at,time,seek=false){
+    q.copy(turned).multiply(bind)
+    t.copy(root).applyQuaternion(q).negate().add(at)
     const elapsed=time-last,dt=Math.abs(elapsed)
     if(last===undefined||seek||dt>.15||t.distanceTo(lastT)>.45||q.angleTo(lastQ)>.65||dir&&dir*elapsed<0){
       system.reset(q,t)
@@ -205,8 +210,17 @@ export function cageMotion(body,rest,cages,joint){
         system.step(dt/count,rotation,translation)
       }
     }
-    for(let i=0;i<cages.length;i++)transfer(cages[i],frame.positions,sim[i].offsets(),q,false)
     last=time;lastQ.copy(q);lastT.copy(t)
+  }
+  // The mean way each region has moved from its rest on the body.
+  function sway(out){
+    cages.forEach((c,k)=>{
+      const list=sim[k].offsets(),d=out[k].set(0,0,0),v=vec(),n=list.length-L
+      for(let i=L;i<list.length;i++)d.add(v.copy(list[i]).sub(translation.copy(c.upright[i]).applyQuaternion(q)))
+      const limit=c.limit??.033
+      d.multiplyScalar(1.35/n);d.multiplyScalar(limit/Math.sqrt(limit*limit+d.lengthSq()))
+    })
+    return out
   }
   // A contact track can restore the state immediately before a sample.
   // old is scratch, overwritten at the start of each integration step.
@@ -223,7 +237,7 @@ export function cageMotion(body,rest,cages,joint){
     last=data[0];dir=data[1];lastQ.fromArray(data,2)
     vectors.forEach((v,i)=>v.fromArray(data,6+3*i))
   }
-  return {apply,snapshot,restore,stats:()=>sim.map(s=>s.stats())}
+  return {apply,drive,sway,snapshot,restore,stats:()=>sim.map(s=>s.stats())}
 }
 
 // Cages on different joints have independent transforms and integration

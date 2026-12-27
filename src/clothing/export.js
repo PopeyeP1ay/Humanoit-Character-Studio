@@ -80,12 +80,124 @@ export function importBinder(body,surface){
   }
 }
 
-export function garmentBinder(body){
+// Which arm each joint belongs to: 1 left, 2 right, 0 the rest of the body.
+// Adds 4 from the elbow down.
+export function armRegions({jointNames,parents}){
+  const out=new Uint8Array(jointNames.length)
+  for(let i=0;i<out.length;i++)out[i]=/^(upper|lower)arm_[lr]$/.test(jointNames[i])?(jointNames[i].endsWith('l')?1:2)+(jointNames[i][0]==='l'?4:0):parents[i]>=0&&parents[i]!==i?out[parents[i]]:0
+  return out
+}
+// Neighbouring points along the cloth, across texture and panel seams.
+function fabric(geometry){
+  const at=geometry.attributes.position.array,n=geometry.attributes.position.count,index=geometry.index?.array,weld=new Map(),id=new Uint32Array(n)
+  for(let i=0;i<n;i++){
+    const key=Math.round(at[3*i]*2e4)+','+Math.round(at[3*i+1]*2e4)+','+Math.round(at[3*i+2]*2e4)
+    if(!weld.has(key))weld.set(key,i)
+    id[i]=weld.get(key)
+  }
+  const links=new Map(),join=(a,b)=>{if(a!==b){if(!links.has(a))links.set(a,new Set());links.get(a).add(b);if(!links.has(b))links.set(b,new Set());links.get(b).add(a)}}
+  const count=index?.length??n
+  for(let i=0;i+2<count;i+=3){const [a,b,c]=[0,1,2].map(k=>id[index?index[i+k]:i+k]);join(a,b);join(b,c);join(c,a)}
+  return {at,n,id,links}
+}
+// Stitches, frayed threads and buttons are small pieces of their own. Returns
+// their points, and the triangles of the cloth they are sewn to.
+export function sewnPieces(geometry){
+  const {n,id,links}=fabric(geometry),piece=new Int32Array(n).fill(-1),sizes=[]
+  for(const start of links.keys()){
+    if(piece[start]>=0)continue
+    const points=[start],k=sizes.length;piece[start]=k
+    for(let i=0;i<points.length;i++)for(const next of links.get(points[i]))if(piece[next]<0){piece[next]=k;points.push(next)}
+    sizes.push(points.length)
+  }
+  const least=.1*sizes.reduce((a,b)=>Math.max(a,b),0),index=geometry.index?.array,cloth=[],points=[]
+  const small=i=>{const k=piece[id[i]];return k>=0&&sizes[k]<least}
+  for(let i=0,count=index?.length??n;i+2<count;i+=3){
+    const row=[0,1,2].map(k=>index?index[i+k]:i+k)
+    if(piece[id[row[0]]]>=0&&!small(row[0]))cloth.push(...row)
+  }
+  for(let i=0;i<n;i++)if(small(i))points.push(i)
+  return {points,cloth}
+}
+// A sleeve beside the hip is closest to the hip. Such a patch is an island in
+// the cloth, away from where the arm meets the body. Returns the points that
+// belong to the other side, with the side they should follow.
+// `sure` marks points that lie clearly closer to their side than to another.
+// The others follow the nearest sure cloth, measured along the fabric.
+export function strayPatches(geometry,labels,sure=null,rounds=4){
+  const {at,n,id,links}=fabric(geometry)
+  const moved=new Map()
+  const now=Uint8Array.from(id,i=>labels[i]&3),low=Uint8Array.from(id,i=>labels[i]>>2)
+  if(sure){
+    const far=new Float32Array(n).fill(Infinity),from=new Int32Array(n).fill(-1),heap=[]
+    const push=(d,v)=>{let i=heap.length;heap.push([d,v]);while(i){const p=i-1>>1;if(heap[p][0]<=d)break;heap[i]=heap[p];i=p}heap[i]=[d,v]}
+    const pop=()=>{
+      const top=heap[0],last=heap.pop();if(!heap.length)return top
+      let i=0
+      for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=last[0])break;heap[i]=heap[c];i=c}
+      heap[i]=last;return top
+    }
+    const start=now.slice()
+    for(const v of links.keys())if(sure[v]){far[v]=0;from[v]=v;push(0,v)}
+    while(heap.length){
+      const [d,v]=pop()
+      if(d>far[v])continue
+      for(const next of links.get(v)){
+        const e=d+Math.hypot(at[3*v]-at[3*next],at[3*v+1]-at[3*next+1],at[3*v+2]-at[3*next+2])
+        if(e<far[next]){far[next]=e;from[next]=from[v];now[next]=start[from[v]];push(e,next)}
+      }
+    }
+  }
+  // Joining one patch to its surroundings can complete another.
+  for(let round=0;round<rounds;round++){
+    const seen=new Uint8Array(n),parts=[]
+    for(const start of links.keys()){
+      if(seen[start])continue
+      const label=now[start],points=[start],border=[0,0,0];let forearm=0,own=0;seen[start]=1
+      for(let k=0;k<points.length;k++)for(const next of links.get(points[k])){
+        if(now[next]!==label){border[now[next]]++;forearm+=low[next];own+=low[points[k]]}
+        else if(!seen[next]){seen[next]=1;points.push(next)}
+      }
+      parts.push({label,points,border,forearm,own})
+    }
+    const largest=[0,1,2].map(l=>parts.filter(p=>p.label===l).reduce((a,b)=>b.points.length>(a?.points.length??0)?b:a,null))
+    let changed=false
+    for(const part of parts){
+      const next=part.border.indexOf(Math.max(...part.border))
+      // Cloth of the trunk meets an arm at the shoulder, never at the wrist.
+      const wrong=2*(part.label?part.own:part.forearm)>part.border[next]&&part.points.length<(largest[next]?.points.length??0)
+      if(part===largest[part.label]&&!wrong||!part.border[next])continue
+      for(const p of part.points)now[p]=next
+      changed=true
+    }
+    if(!changed)break
+  }
+  for(let i=0;i<n;i++)if(now[id[i]]!==(labels[i]&3))moved.set(i,now[id[i]])
+  return moved
+}
+
+export function garmentBinder(body,regions=null){
   const bvh=new MeshBVH(body,{indirect:true,maxLeafTris:10})
-  const p=new T.Vector3(),q=new T.Vector3(),hit={},tri=new T.Triangle()
+  const p=new T.Vector3(),q=new T.Vector3(),hit={},near={},tri=new T.Triangle()
   const position=body.attributes.position
+  // The arm a body point follows most.
+  const armOf=v=>{
+    const sum=[0,0,0,0,0,0,0]
+    for(let j=4*v;j<4*v+4;j++)sum[regions[body.attributes.skinIndex.array[j]]]+=body.attributes.skinWeight.array[j]
+    return sum.indexOf(Math.max(...sum))
+  }
+  const sideTrees=new Map()
+  function sideTree(label){
+    if(!sideTrees.has(label)){
+      const idx=body.index.array,keep=[]
+      for(let i=0;i<idx.length;i+=3)if([0,1,2].every(k=>(armOf(idx[i+k])&3)===label))keep.push(idx[i],idx[i+1],idx[i+2])
+      const g=new T.BufferGeometry();g.setAttribute('position',position);g.setIndex(keep)
+      sideTrees.set(label,keep.length?{bvh:new MeshBVH(g,{indirect:true,maxLeafTris:10}),index:keep}:null)
+    }
+    return sideTrees.get(label)
+  }
   return geometry=>{
-    const points=geometry.attributes.position,dst=skin(points.count)
+    const points=geometry.attributes.position,dst=skin(points.count),labels=regions&&new Uint8Array(points.count),sure=labels&&new Uint8Array(points.count)
     for(let i=0;i<points.count;i++){
       p.fromBufferAttribute(points,i)
       if(!bvh.closestPointToPoint(p,hit))throw Error('Could not fit the garment to this body.')
@@ -94,6 +206,49 @@ export function garmentBinder(body){
       tri.setFromAttributeAndIndices(position,...ids)
       if(!tri.getBarycoord(hit.point,q))q.set(1,0,0)
       blend(body.attributes,dst,i,ids,q.toArray())
+      if(labels){
+        const label=labels[i]=armOf(ids[q.x>=q.y&&q.x>=q.z?0:q.y>=q.z?1:2]),d=p.distanceTo(hit.point)
+        sure[i]=Number([0,1,2].every(k=>k===(label&3)||!sideTree(k)?.bvh.closestPointToPoint(p,near,0,2.2*d+.004)))
+      }
+    }
+    if(labels)for(const [i,label] of strayPatches(geometry,labels,sure)){
+      labels[i]=label
+      const side=sideTree(label)
+      p.fromBufferAttribute(points,i)
+      if(!side?.bvh.closestPointToPoint(p,hit))continue
+      const ids=[0,1,2].map(k=>side.index[3*hit.faceIndex+k])
+      tri.setFromAttributeAndIndices(position,...ids)
+      if(!tri.getBarycoord(hit.point,q))q.set(1,0,0)
+      blend(body.attributes,dst,i,ids,q.toArray())
+    }
+    if(labels){
+      const {points:sewn,cloth}=sewnPieces(geometry)
+      if(sewn.length&&cloth.length){
+        // Where a sleeve touches the side, a stitch lies between two layers. It
+        // stays with the layer that the rest of its seam is on.
+        const trees=[0,1,2].map(label=>{
+          const own=[]
+          for(let i=0;i<cloth.length;i+=3)if((labels[cloth[i]]&3)===label)own.push(cloth[i],cloth[i+1],cloth[i+2])
+          if(!own.length)return null
+          const g=new T.BufferGeometry();g.setAttribute('position',points);g.setIndex(own)
+          return {bvh:new MeshBVH(g,{indirect:true,maxLeafTris:10}),index:own}
+        })
+        for(const i of sewn){
+          p.fromBufferAttribute(points,i)
+          const far=trees.map(t=>t?.bvh.closestPointToPoint(p,near)?near.distance:Infinity),d=Math.min(...far)
+          labels[i]=far.indexOf(d);sure[i]=Number(far.filter(x=>x<2.2*d+.004).length===1)
+        }
+        const moved=strayPatches(geometry,labels,sure,0)
+        for(const i of sewn){
+          const tree=trees[moved.get(i)??labels[i]&3]
+          p.fromBufferAttribute(points,i)
+          if(!tree?.bvh.closestPointToPoint(p,hit))continue
+          const ids=[0,1,2].map(k=>tree.index[3*hit.faceIndex+k])
+          tri.setFromAttributeAndIndices(points,...ids)
+          if(!tri.getBarycoord(hit.point,q))q.set(1,0,0)
+          blend(dst,dst,i,ids,q.toArray())
+        }
+      }
     }
     geometry.setAttribute('skinIndex',dst.skinIndex)
     geometry.setAttribute('skinWeight',dst.skinWeight)

@@ -46,7 +46,8 @@ export function overlay(ctx,root){
   function visible([x,y,z],w=width,h=height){return z<1&&z>-1&&x>-6&&y>-6&&x<w+6&&y<h+6}
   const units=()=>ctx.units==='mm'?10:ctx.units==='in'?1/2.54:1
   function ruler(){
-    if(!ctx.ruler||width<375||['head','eyes','mouth'].includes(ctx.crop)||ctx.fullImage)return ''
+    // The scale measures one body at the origin, not a scene.
+    if(!ctx.ruler||ctx.cast.world||width<375||['head','eyes','mouth'].includes(ctx.crop)||ctx.fullImage)return ''
     // Keep the body-height scale off the close-up. Digit guides draw separately.
     if(ctx.isolatedHands&&ctx.stage.cropGate)return ''
     const h=ctx.stage.figure.geometry.boundingBox.max.y

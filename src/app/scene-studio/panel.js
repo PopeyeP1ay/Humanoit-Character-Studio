@@ -1,139 +1,84 @@
-import {button,div,download,h,info,readFile,row,select,toggle} from '../ui.js'
-import {cast} from './runtime.js'
-import {anchor,radius,step} from './simulation.js'
+import {attr,button,div,h,info,row,section,tool,pressed,span,toggle} from '../ui.js'
+import {addItems} from './outliner.js'
+import {timelinePanel} from './timeline.js'
+import {physicsControls,physicsRange} from './properties.js'
 
-import {CylinderGeometry,Mesh,MeshBasicMaterial,Group} from 'three'
+// Scene workspace. Selection, transforms and per-entity settings live in the
+// outliner and Properties. This page holds what belongs to the whole scene.
+export function scenePanel(ctx){
+  const {cast}=ctx,root=div('param-body scene-panel')
+  const time=attr(h('input'),{type:'number',min:0,max:1e6,step:'any','aria-label':'Scene time'})
+  time.onchange=()=>{if(Number.isFinite(time.valueAsNumber))cast.seek(Math.min(1e6,Math.max(0,time.valueAsNumber)))}
+  const play=button('Play scene',()=>cast.play(),'Play','primary fill')
+  const push=button('Push forward',()=>{
+    const list=cast.chosen().filter(i=>!i.a.locked)
+    if(!list.length)return ctx.notify('Select an unlocked entity to push.')
+    if(list.at(-1).asset?.field&&!list.at(-1).a.pushable)return ctx.notify('Turn on Can be pushed for this object first.')
+    const {a}=list.at(-1),turn=a.yaw*Math.PI/180
+    a.vx=Math.sin(turn)*3;a.vz=Math.cos(turn)*3
+    if(!cast.playing)cast.play()
+  },'Move','secondary fill')
+  const line=timelinePanel(ctx)
+  const clock=()=>{line.tick();if(document.activeElement!==time)time.value=cast.scene.time.toFixed(3)}
+  // Physics of the selected entity. It stays in place while the scene plays.
+  const physics=div('stack','')
+  let shown,readers=[]
+  function showPhysics(){
+    const item=cast.primary()??cast.lead,key=cast.scene.all().map(i=>i.a.id).join()+'|'+item.a.id+(item===cast.lead)
+    if(key!==shown){
+      shown=key;readers=[]
+      physics.replaceChildren(h('strong','physics-name',cast.nameOf(item)),physicsControls(cast,item,fn=>{readers.push(fn);fn()}))
+    }
+    if(physics.offsetParent)for(const fn of readers)fn()
+  }
+  function sync(){
+    if(!root.isConnected&&root.dataset.used)return off()
+    root.dataset.used='1'
+    play.lastChild.textContent=cast.playing?'Pause':'Play scene'
+    clock();line.draw();showPhysics()
+  }
+  const off=cast.onChange(sync)
+  cast.onClock(clock)
+  const flag=(label,key)=>toggle(label,cast[key],v=>{cast[key]=v})
+  root.append(
+    section(ctx,'Add',[...addItems(ctx).filter(Boolean).map(([label,ico,fn])=>button(label,fn,ico,'secondary fill')),
+      info('Humanoit characters stay fully editable: select one and choose Edit this character. Imported GLB characters keep their own rig and clips.')],true),
+    section(ctx,'Playback',[row('Time (s)',time),div('split',play,button('Step',()=>cast.stepOnce(),'ChevronRight','secondary','Advance 1/30 s')),
+      button('Return to start',()=>cast.restart(),'RotateCcw','secondary fill','Time zero, with everyone back where they stood when you pressed Play'),
+      flag('Gravity and body collisions','physics'),push,
+      info('Characters touch each other and the real surface of furniture, also while you move or turn them. Select one to set its physics under Physics below.')],true),
+    section(ctx,'Timeline',[line.root],true),
+    Object.assign(section(ctx,'Physics',[physics],true),{id:'scene-physics'}),
+    section(ctx,'Hand tool',[button('Pull joints',()=>cast.setTool('pull'),'Hand','secondary fill','Drag a head, hand, arm or leg (T)'),
+      toggle('Joints stay where I leave them',cast.hand.keep,v=>cast.setHand('keep',v)),
+      ...[['Pull strength','strength','How firmly a limb follows the pointer'],['Smoothness','smooth','Evens out the movement of the pointer'],['Body follows','follow','How easily the whole body comes along']]
+        .map(([label,key,tip])=>physicsRange(fn=>fn(),label,{read:()=>100*cast.hand[key],write:v=>cast.setHand(key,v/100),tip})),
+      info('The round arrow above the scene resets the joints of the selected character.')],true),
+    section(ctx,'Display',[flag('Show collision bodies','guides'),flag('Show scene in other workspaces','around')],true),
+    section(ctx,'Scene file',[button('Save scene…',()=>cast.saveScene(),'Save','secondary fill'),button('Open scene…',()=>cast.openScene(),'FolderOpen','secondary fill'),
+      info('A scene file holds every character as an editable project, plus imported models. Keep private assets local.')],true))
+  sync()
+  return root
+}
 
-export function sceneStudio(ctx){
-  let debug=false
-  const guides=new Group()
-  const shape=new CylinderGeometry(1,1,1,16)
-  const wire=new MeshBasicMaterial({color:0x54f7d9,wireframe:true,depthTest:false,transparent:true,opacity:.38})
-  function drawGuides(){
-    guides.visible=debug
-    if(!debug)return
-    if(guides.parent!==scene.root)scene.root.add(guides)
-    const bodies=[anchor,...scene.items.map(i=>i.a)]
-    while(guides.children.length>bodies.length)guides.children.at(-1).removeFromParent()
-    bodies.forEach((a,i)=>{
-      if(!guides.children[i])guides.add(new Mesh(shape,wire))
-      const mesh=guides.children[i]
-      mesh.visible=a.visible
-      mesh.position.set(a.x,a.y+a.height/2,a.z)
-      mesh.scale.set(radius(a),a.height,radius(a))
-    })
+// Compact transform bar inside the viewport.
+export function transformBar(ctx){
+  const {cast}=ctx
+  const tools=[['select','MousePointer2','Select (Q)'],['translate','Move','Move (G)'],['rotate','Rotate3D','Rotate (R)'],['scale','Expand','Scale (S)'],['pull','Hand','Pull a limb with the mouse (T)']]
+    .map(([id,ico,label])=>[id,tool(ico,label,()=>cast.setTool(id),'puck')])
+  const space=button('World',()=>cast.setSpace(cast.space==='world'?'local':'world'),'Axis3D','','Switch between world and local axes')
+  const snap=button('Snap',()=>cast.setSnap(!cast.snap),'Grid3X3','','Snap to 0.1 m, 15° and 0.1 scale')
+  const relax=tool('RotateCcw','Reset joints of the selected character',()=>cast.resetJoints(),'puck')
+  const focus=tool('Focus','Frame selection (F)',()=>cast.frame(),'puck')
+  const root=attr(div('floating transform-bar',...tools.map(t=>t[1]),span('vline'),space,snap,span('vline'),relax,focus),{role:'toolbar','aria-label':'Transform tools'})
+  function sync(){
+    root.hidden=!cast.world
+    for(const [id,btn] of tools)pressed(btn,cast.tool===id)
+    space.lastChild.textContent=cast.space==='world'?'World':'Local'
+    space.disabled=['scale','pull'].includes(cast.tool)
+    pressed(snap,cast.snap)
   }
-  let scene=cast(),active,stage,raf,previous,carry=0,physics=true,busy=false,panelRoot,timeField
-  function render(){
-    if(!stage)return
-    scene.items.forEach(scene.pose)
-    if(timeField&&document.activeElement!==timeField)timeField.value=scene.time.toFixed(3)
-    drawGuides()
-    stage.render()
-  }
-  function pause(){cancelAnimationFrame(raf);raf=0;carry=0}
-  function detach(){
-    if(!stage)return
-    pause();scene.root.removeFromParent();panelRoot=null;timeField=null
-    const old=stage;stage=null;old.render()
-  }
-  function update(now){
-    if(!stage||!panelRoot?.isConnected||document.hidden){pause();if(stage)refresh();return}
-    carry+=Math.min(.1,(now-previous)/1000);previous=now
-    while(carry>=step){scene.tick(physics);carry-=step}
-    render();raf=requestAnimationFrame(update)
-  }
-  function action(label,fn,icon='Play'){
-    const b=button(label,fn,icon,'secondary fill')
-    b.disabled=busy
-    return b
-  }
-  async function snapshot(){
-    if(busy)return
-    pause();busy=true;refresh()
-    try{
-      const {exportAsset}=await import('../export.js')
-      await exportAsset(ctx,'glb',async(data,name)=>{
-        const bytes=await new Blob([data]).arrayBuffer()
-        active=await scene.import(bytes,name)
-        return true
-      })
-    }catch(e){ctx.error(e)}
-    finally{busy=false;refresh()}
-  }
-  async function open(saved){
-    if(busy)return
-    pause();busy=true;refresh()
-    try{
-      const file=await readFile(saved?'.uhscene':'.glb')
-      if(!file)return
-      if(saved){
-        if(scene.items.length&&!confirm('Replace the current cast? Save it first to keep your changes.'))return
-        const next=cast()
-        await next.restore(await file.arrayBuffer())
-        guides.removeFromParent();scene.dispose();scene=next;active=scene.items[0]
-        stage?.scene.add(scene.root)
-      }else active=await scene.import(await file.arrayBuffer(),file.name)
-    }catch(e){ctx.error(e)}
-    finally{busy=false;refresh()}
-  }
-  function number(label,value,min,max,change){
-    const input=h('input');input.type='number';input.min=min;input.max=max;input.step='any';input.value=value
-    input.setAttribute('aria-label',label)
-    input.onchange=()=>{
-      const n=input.valueAsNumber
-      if(Number.isFinite(n)&&n>=min&&n<=max){change(n);value=n;render()}
-      else input.value=value
-    }
-    return row(label,input)
-  }
-  function refresh(){
-    if(!stage)return
-    timeField=null
-    const p=panelRoot
-    p.replaceChildren(h('h3','','Scene Studio'),info('The Creator stays at the origin. Copies use the current pose and GLB export settings. Add self-contained GLB characters. A scene stores imported actors and their files. Save the Creator separately.'),
-      action('Add copy of current character',snapshot,'Copy'),
-      action('Add GLB character',()=>open(false),'FileUp'),
-      action('Open scene',()=>open(true),'FolderOpen'))
-    if(!active){render();return}
-    const save=action('Save scene',()=>download(scene.save(),'Cast.uhscene','application/octet-stream',{covered:true}),'Save')
-    p.append(save,info('Scene files embed the original GLBs. Keep private assets local.'),
-      row('Actor',select('Actor',scene.items.map((item,i)=>[String(i),(i+1)+' · '+item.a.name]),String(scene.items.indexOf(active)),v=>{active=scene.items[+v];refresh()})))
-    const a=active.a
-    p.append(action('Duplicate',()=>{active=scene.duplicate(active);refresh()},'Copy'),
-      toggle('Visible',a.visible,v=>{a.visible=v;render()}),
-      toggle('Lock transform',a.locked,v=>{a.locked=v;refresh()}))
-    if(!a.locked){
-      const name=h('input');name.value=a.name;name.maxLength=100
-      name.onchange=()=>{a.name=name.value.trim()||a.name;refresh()}
-      p.append(row('Name',name))
-      for(const [key,label,min,max] of [['x','X (m)',-100,100],['y','Lift (m)',0,100],['z','Z (m)',-100,100],['yaw','Turn (°)',-360,360],['height','Height (m)',.25,5]]){
-        p.append(number(label,a[key],min,max,v=>{a[key]=v;a.vx=a.vy=a.vz=0}))
-      }
-      p.append(action('Remove actor',()=>{scene.remove(active);active=scene.items[0];refresh()},'Trash2'))
-    }
-    const clips=scene.assets[a.asset].source.animations
-    if(clips.length)p.append(row('Animation',select('Animation',[['-1','Rest pose'],...clips.map((c,i)=>[String(i),c.name||'Clip '+(i+1)])],String(a.clip),v=>{a.clip=+v;render()})),
-      number('Speed',a.speed,0,4,v=>{a.speed=v}))
-    const field=number('Time (s)',scene.time,0,1e6,v=>scene.seek(v))
-    timeField=field.querySelector('input')
-    p.append(h('h3','','Shared playback'),field,info('Seeking changes animation time only. Physics moves the cast while playing.'),
-      toggle('Show collision cylinders',debug,v=>{debug=v;render()}),
-      toggle('Gravity and body collisions',physics,v=>{physics=v}),
-      action(raf?'Pause':'Play cast',()=>{
-        if(raf)pause()
-        else{previous=performance.now();raf=requestAnimationFrame(update)}
-        refresh()
-      },raf?'Pause':'Play'),
-      action('Step 1/30 s',()=>{pause();for(let i=0;i<4;i++)scene.tick(physics);refresh()},'ChevronRight'))
-    if(physics&&!a.locked)p.append(action('Push forward',()=>{a.vx=Math.sin(a.yaw*Math.PI/180)*3;a.vz=Math.cos(a.yaw*Math.PI/180)*3;if(!raf){previous=performance.now();raf=requestAnimationFrame(update)}refresh()},'Move'))
-    render()
-  }
-  function panel(){
-    if(stage!==ctx.stage){detach();stage=ctx.stage;stage.scene.add(scene.root)}
-    panelRoot=div('pad stack param-body')
-    refresh()
-    return panelRoot
-  }
-  return {panel,detach}
+  cast.bindToolbar({sync})
+  sync()
+  return root
 }

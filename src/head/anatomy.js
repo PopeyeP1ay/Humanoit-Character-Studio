@@ -112,7 +112,36 @@ const shapes={
     ['cornerInset','Corner depth',[24,-65,111,11,12,14,0,0,-2.7]],
     ['cornerSpan','Corner width',[24,-65,111,14,12,18,3.1,0,0]],
     ...lipProfiles
+  ],
+  // What time does to soft tissue: it empties above, slides down and gathers
+  // against the places where it is tied to the bone. Each fold is a path, a
+  // valley along it and the roll of skin that hangs over it from the outside.
+  Age:[
+    ['ageBrow','Brow droop',[38,17,107,17,8,20,.4,-5.6,1.2],[50,10,98,11,9,18,.3,-6,.6]],
+    ['ageTemple','Sunken temples',[68,30,64,15,22,28,-7,0,-2.2],[62,50,70,16,14,24,-2.8,0,-1.4]],
+    ['ageBags','Eye bags',{path:[[15,-8,112],[24,-14,112],[34,-16,109],[45,-12,102],[52,-6,95]],deep:3,wide:3,roll:3.7,off:-6,span:4.4}],
+    ['ageCheek','Sunken cheeks',[51,-48,88,16,21,24,-6.6,0,-7.2],[55,-19,92,14,8,20,1.5,0,1.9]],
+    ['ageMidface','Fallen cheeks',[31,-20,110,14,10,20,0,-1.6,-3],[33,-38,109,13,10,18,.9,-3,3.4]],
+    ['ageFold','Nose to mouth folds',{path:[[17,-28,118],[23,-39,117],[30,-52,112],[34,-63,106],[35,-72,102]],deep:3,wide:3.4,roll:2.7,off:7,span:6}],
+    ['ageMouth','Mouth corner droop',[25,-65,111,10,8,14,0,-3.4,-1.2],{path:[[27,-68,109],[30,-78,107],[31,-90,103]],deep:2.6,wide:3.2,roll:1.8,off:6,span:5}],
+    ['ageJowl','Jowls',[43,-86,82,14,10,20,3.8,-7.5,3],[27,-99,96,8,8,15,-.9,1.6,-2.4]],
+    ['ageNose','Drooping nose',[0,-29,138,11,9,14,0,-4.6,1.4],[16,-32,122,9,9,12,1.7,-1,.9],[0,-8,133,7,9,14,0,0,2.2]],
+    ['ageFrown','Frown folds',{path:[[5,8,119],[6,18,121],[8,28,120]],deep:2,wide:2.3,roll:1.1,off:4.5,span:3.4}],
+    ['ageForehead','Forehead furrows',{path:[[0,36,121],[18,38,119],[36,37,111],[48,33,101]],deep:1.3,wide:2.2,roll:1,off:4,span:3},
+      {path:[[0,48,119],[20,50,116],[38,47,107]],deep:1.4,wide:2.2,roll:1,off:4,span:3},{path:[[0,60,114],[18,61,111],[32,58,104]],deep:1.1,wide:2.2,roll:.8,off:4,span:3}]
   ]
+}
+// Distance to a path in mm, positive on the outer or upper side, and how close
+// to its ends. Folds fade out instead of stopping.
+function alongPath(path,x,y,z){
+  let best=1e9,side=0,at=0
+  for(let i=0;i<path.length-1;i++){
+    const [ax,ay,az]=path[i],[bx,by,bz]=path[i+1],ux=bx-ax,uy=by-ay,uz=bz-az
+    const t=Math.max(0,Math.min(1,((x-ax)*ux+(y-ay)*uy+(z-az)*uz)/(ux*ux+uy*uy+uz*uz)))
+    const px=x-ax-t*ux,py=y-ay-t*uy,pz=(z-az-t*uz)*.45,d=Math.hypot(px,py,pz)
+    if(d<best){best=d;side=Math.sign(ux*py-uy*px)*Math.hypot(px,py);at=(i+t)/(path.length-1)}
+  }
+  return {d:best,side,at}
 }
 export const anatomy=Object.fromEntries(Object.entries(shapes).map(([name,rows])=>[name,rows.map(([id,label])=>({id,label}))]))
 for(const [region,items] of Object.entries(structure)){
@@ -198,7 +227,18 @@ export function createAnatomy(db,anchor){
         const rim=Math.exp(-((d/10)**2)),below=Math.exp(-(((d-15)/11)**2))
         v.set(w*(2.4*rim-3.1*below),w*(2.4*below-.9*rim),w*.8*rim)
       }
-      for(const [cx,cy,cz,rx,ry,rz,dx,dy,dz] of lobes){
+      for(const lobe of lobes){
+        if(!Array.isArray(lobe)){
+          const {path,deep,wide,roll,off,span}=lobe,{d,side,at}=alongPath(path,x,y,z)
+          if(d>24)continue
+          const open=path[0][0]<1?1:ease(at/.22),fade=open*ease((1-at)/.3)*Math.exp(-((Math.max(0,d-Math.abs(side))/6)**2))
+          const lift=roll*Math.exp(-(((side-off)/span)**2))-deep*Math.exp(-((side/wide)**2))
+          // Out of the face at this place.
+          const n=Math.hypot(x,z+10)
+          v.x+=fade*lift*x/n;v.z+=fade*lift*(z+10)/n
+          continue
+        }
+        const [cx,cy,cz,rx,ry,rz,dx,dy,dz]=lobe
         const d=((x-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2
         if(d>=10)continue
         const w=Math.exp(-d)*ease((10-d)/3)

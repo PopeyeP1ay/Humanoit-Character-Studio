@@ -10,6 +10,9 @@ Except for the three Soft Porcelain maps, the grant excludes models, data, artwo
 | --- | --- |
 | NixieFX controls in `src/app/nixie/` | [NixieFX MIT license](public/licenses/NixieFX.txt) |
 | Curl mathematics adapted from [GroomLab](https://github.com/thekesslereffect/groomlab/tree/596391487a37e20f6216fed06666a637609be96e) in `src/hair-studio/lock-curl.js` | [Apache 2.0](public/licenses/GroomLab-LICENSE.txt) and [notice and modifications](public/licenses/GroomLab-NOTICE.txt) |
+| [mesh-2-hair](https://github.com/vibegameengine/mesh-2-hair) conversion stages in `src/hair-studio/mesh-2-hair/`, unmodified | [MIT](public/licenses/Mesh2Hair.txt) |
+| Body model conventions adapted from [InstantHMR](https://github.com/Naturalpad-studio/InstantHMR) in `src/app/mocap/instant*.js`. Its model files are a separate download under the SAM License | [Apache-2.0, SAM License and RGB MoCap Live notice](public/licenses/InstantHMR.txt) |
+| Garment block proportions adapted from [FashionCraft](https://github.com/opopina/fashioncraft) in `src/clothing/tailor.js` | [MIT](public/licenses/FashionCraft.txt) |
 | AnyHair solver in `public/hair-solver/`, plus `alembicExport.ts` and `types.ts` in `src/hair-studio/` | [Apache 2.0](public/hair-solver/LICENSE) and [DSH Studio notice](public/hair-solver/NOTICE.txt) |
 | MediaPipe Tasks Vision and browser WebAssembly dependencies | [MediaPipe](public/licenses/MediaPipe.txt) and [native dependencies](public/licenses/Native-Web.txt) |
 | Scattering in `src/precision/` | [Separable SSS](public/licenses/SeparableSSS.txt) |

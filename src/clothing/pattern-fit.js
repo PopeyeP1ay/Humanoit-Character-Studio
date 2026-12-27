@@ -1,6 +1,7 @@
 import {followLap,constrainLap} from './seated-pleats.js'
 import {Matrix4,Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.js'
+import {tailoredArrangement} from './tailor-wrap.js'
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -90,6 +91,7 @@ export function sections(body,frame,waist,extra){
 }
 
 export function arrangement(pattern,{body,frame,item,layer=0}={}){
+  if(pattern.tailor)return tailoredArrangement(pattern,{body,frame,item,layer})
   const waist=waistHeight(frame),scale=size(frame)
   const fit=item?.regions?.whole?.fit||{}
   const autoSize=fit.autoSize??pattern.kind!=='custom'

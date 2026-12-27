@@ -95,11 +95,18 @@ To try the two-tone tint, choose **Shadow Blonde · Layered Waves** in **Hair �
 
 To match a photo, work on the fringe separately or keep a style in your projects folder, see [Edit and reuse a hairstyle](hair.md).
 
+## Make a garment to measure
+
+1. Choose **Clothing → Library → Made to measure**. Pick a garment, fit, fabric, color and length, then **Make to measure**. Humanoit measures the character, drafts the pattern pieces and sews them on the body. No cloth tools are needed.
+2. Select the layer to change its **Fit** or **Length**, edit the 2D pattern or change the material. After reshaping the body, choose **Refit to this body**. This drafts new pieces and replaces edits to the 2D pattern.
+3. Held poses are settled again. During playback the garment follows the body from its sewn shape, without live swing.
+
 ## Dress the character and preview movement
 
 1. Choose **Clothing → Library** and add a **Foldover sweater**. In **Outfit**, select its layer, open **Material → Dye** and try `#C62C57`. Use the eye beside a layer to compare outfits without deleting pieces.
 2. To settle the cloth, install the [optional cloth tools](companion.md#optional-models-and-solvers) first. On a supported Mac, run `npm run setup:cloth` from the checkout. With the garment selected, choose **Bake drape**. After a fit change, choose **Rebake**.
 3. Open **Animation → Library**, play **Idle**, then pause. Choose **Keep this frame** to save the pose with the character. During a preview, <kbd>Space</kbd> toggles playback and <kbd>Esc</kbd> restores the previous pose.
+4. Try a motion from **Loops**, or run a test from **Tests** to see how the face, hair, clothing and joints hold up. **Whole character** goes through every part in about a minute.
 
 **Dynamic** plays a five-second standing loop. Humanoit caches the preview in this browser. Click again to resume it or <kbd>Shift</kbd>-click to compute a fresh loop. Changing the dye can reuse a bake. A change to the fit or baked shading can require a new one.
 
@@ -111,6 +118,49 @@ The loop interpolates between 50 poses. The sweater runs on the CPU. Pattern gar
 Humanoit keeps up to 512 MiB of assembled standing previews and 160 MiB of native cloth results in IndexedDB. Use the same browser profile, host and port to reuse the cache. Clearing site data or changing solver versions can require another bake.
 
 </details>
+
+## Put two characters in contact
+
+1. Open **Scene** and add a second character.
+2. Select a character and choose **Properties → Animation → Motion**. Do the same for the other one, then press Play. Each keeps its own motion, whichever is selected.
+3. Move or rotate a character into the other. The other one is pushed, bends and steps aside. This also works while the scene is paused.
+4. Choose the hand tool or press **T** and drag an arm, leg, hand or head. It stays where you leave it, also while a motion plays. Under **Hand tool** you can turn that off and set pull strength, smoothness and how easily the body follows.
+5. **Reset joints**, the round arrow above the scene, puts the joints of the selected character back.
+
+### Physics settings
+
+Select a character and open **Physics** in the panel on the right.
+
+- **Automatic** works out weight, joint strength, skin softness and limb thickness from the body. **Manual** starts from those numbers and lets you change them.
+- **Joint range**, **Bounce** and **Hit reaction** can be set in both.
+- Under **Joints**, choose a joint to bend it by degrees and to set its own strength.
+- **Left hand holds** and **Right hand holds** choose what each hand grips. **Grab with left** and **Grab with right** take the nearest part within reach.
+
+### Furniture and other objects
+
+Import a GLB. Characters touch its real surface. To seat a character, choose **Motion → Sit**, then move the character until its feet stand just in front of the seat. Large objects stay where you put them. Turn on **Can be pushed** to let bodies move one. **Show collision bodies** draws dots on the surface they touch.
+
+### Pulling the hips
+
+Choose **Pull joints** (T) and drag a character by the hips, the seat or the top of a thigh. Drag down to crouch. To sit someone down, turn their back to the seat, drag the hips backwards until the legs touch it, then drag down. A view from the side makes this easiest. Dragging far to a side takes the feet along the floor. **Reset joints** makes the character stand again.
+
+### Timeline
+
+**Timeline** has a row for each character. Click a row to jump in time. For the selected character, **Add next motion** adds a motion after the last one. **Starts at** sets its time and **Blend** how long the change takes. When a row ends, it starts again.
+
+### Something in the mouth
+
+Import a small object, such as a lollipop, and drag it to a character's lips. The jaw opens as it arrives and the lips take its size. Let go and the mouth holds it, also while a motion plays. Drag it out and the mouth closes.
+
+**Physics → Put in mouth** does the same without aiming, with the thicker end that fits. The object must be thinner than the open mouth, about 4 to 5 cm. Turn off **Mouth opens for objects** on a character to stop it. Characters in scenes saved before this version learn it when you open them once with **Edit this character**. Imported characters from other programs have no mouth that can open.
+
+Characters are pushed along the floor or held up by what is below them. They do not fall over. Their hands hold other characters, not objects.
+
+### Amos and his cigarette
+
+In **Scene → Objects → Add**, **Amos Thorne, ready to play** adds him beside the characters already there, dressed, with his beard, lit cigarette and smoking motion, and starts the scene. His card under **Presets** opens him as a project of his own. Press **Play scene**, or choose **Animation → Library → Smoke a cigarette**.
+
+Any Humanoit character can smoke. Select one and open **Physics → Smoking**: switch **Cigarette** on, set **Smoke**, **Ember glow**, **Inhales every** and **Burns for**, or press **Play the smoking motion**. Without that motion the cigarette stays between the lips. Exported files do not contain the cigarette or its smoke.
 
 ## Save, rig and export
 

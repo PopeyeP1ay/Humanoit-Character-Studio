@@ -48,7 +48,7 @@ button.tool[aria-pressed=true],button.secondary[aria-pressed=true],button.chip[a
 .topbar{display:grid;min-width:0;z-index:5}
 .main-actions{flex:none;gap:6px}
 .brand strong span{color:var(--accent);font-size:12px}
-.mode[aria-pressed=true],.choose button[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:#845440;box-shadow:var(--pg-inset)}
+.mode[aria-pressed=true],.choose button[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:var(--pg-accent);box-shadow:var(--pg-inset)}
 .main-actions{justify-content:flex-end}
 .vline{display:inline-block;width:1px;height:17px;background:var(--pg-border-2);flex:none;margin:0 3px}
 
@@ -210,7 +210,7 @@ button.tool[aria-pressed=true],button.secondary[aria-pressed=true],button.chip[a
 .material{background:none;gap:3px;padding:0;font-family:var(--pg-interface-font)}
 .material button{flex:none;padding-inline:7px}
 .material-select{display:none}
-.material-select select{font:500 12px var(--pg-interface-font);color:var(--accent);background:var(--soft);border-color:#845440}
+.material-select select{font:500 12px var(--pg-interface-font);color:var(--accent);background:var(--soft);border-color:var(--pg-accent)}
 .material .ic,.zoom .ic{width:14px;height:14px}
 .stage-bottom :is(.material,.preview-actions){margin-left:auto}
 .stage-bottom .dynamic-toggle{height:26px;gap:4px;padding:0 7px;font:500 12px var(--pg-interface-font);color:var(--text);flex:none}
@@ -236,7 +236,7 @@ button.tool[aria-pressed=true],button.secondary[aria-pressed=true],button.chip[a
  .material-select{display:flex;width:93px}
 }
 .stage-bottom .ref-toggle{border-left:1px solid var(--pg-border-2);border-radius:0;padding:0 8px;height:24px;gap:5px;font:500 12px var(--pg-interface-font);color:var(--sub)}
-.stage-bottom .ref-toggle[aria-pressed=true]{color:var(--accent);background:var(--soft);border-radius:4px;box-shadow:inset 0 0 0 1px #845440}
+.stage-bottom .ref-toggle[aria-pressed=true]{color:var(--accent);background:var(--soft);border-radius:4px;box-shadow:inset 0 0 0 1px var(--pg-accent)}
 .zoom-readout{min-width:40px;font-size:11px;color:var(--text)}
 .stage-status{position:absolute;right:14px;bottom:12px;font:10px var(--mono);color:var(--guides);pointer-events:none}
 .preview-diagnostics{

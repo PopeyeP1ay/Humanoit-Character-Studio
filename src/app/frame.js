@@ -1,20 +1,19 @@
 import {attr,button,div,h,pressed} from './ui.js'
+import {workspaces} from './workspaces.js'
 import {propertyInspector} from './inspector.js'
 import {handle} from './nixie/panels.js'
 import {pref} from './preferences.js'
 
-export const tabs=[['Body','UserRound'],['Face','ScanFace'],['Eyes','Eye'],['Hair','Scissors'],['Hands','Hand'],['Feet','Footprints'],['Style','Palette'],['Clothing','Shirt'],['Pose','PersonStanding'],['Dynamics','Activity'],['Animation','Play']]
-
-export function sections(nav,engine,select){
+export function sections(nav,list,select){
   nav.replaceChildren()
-  for(const [tab,ico] of [['Presets','Library'],...tabs]){
-    if(engine!=='epic'&&!['Presets','Body','Style','Clothing','Pose'].includes(tab))continue
-    const btn=button(tab,select?()=>select(tab):null,ico,'library-entry mode',tab)
-    btn.dataset.id=tab
-    btn.setAttribute('aria-label',tab)
+  // Startup shows the first workspace before any character file is ready.
+  for(const page of select?list:workspaces[0].pages){
+    const btn=button(page.label,select?()=>select(page):null,page.icon,'library-entry mode',page.label)
+    btn.dataset.id=page.id
+    btn.setAttribute('aria-label',page.label)
     if(!select){
       btn.disabled=true
-      pressed(btn,tab==='Body')
+      pressed(btn,page.label==='Body')
     }
     nav.append(btn)
   }

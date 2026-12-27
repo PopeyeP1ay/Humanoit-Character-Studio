@@ -39,6 +39,7 @@ export function setFaceIdentity(s,id,recommendedFill=faceCards[id]?.recommendedF
   if(!id.startsWith('dna:'))delete s.attachments.face
   if(card?.animeFace)s.look.animeFace=true
   else delete s.look.animeFace
+  if(card?.look)Object.assign(s.look,structuredClone(card.look))
   applyRecommendedFill(s.look,recommendedFill)
 }
 

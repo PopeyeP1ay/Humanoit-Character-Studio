@@ -45,7 +45,7 @@ export async function fittedShapes(head,settings,progress){
   return gzipSync(new Uint8Array(buffer),{level:1,mtime:0})
 }
 function shapeViews(buffer,offset=0){
-  return poses.map(({name},i)=>({name,delta:new Float32Array(buffer,offset+header+i*4*shapeStride,shapeStride)}))
+  return poses.map(({name,channels},i)=>({name,channels,delta:new Float32Array(buffer,offset+header+i*4*shapeStride,shapeStride)}))
 }
 export async function transientShapes(head,settings,progress){
   return shapeViews(await fitBuffer(head,settings,progress))

@@ -39,6 +39,15 @@
 .motion-tracks .choose{min-width:0;flex:1;margin-right:6px}
 .motion-group{padding:11px var(--gap) 13px;border-top:1px solid var(--line)}
 .motion-group h3{font-size:12px;color:var(--text);margin-bottom:8px}
+details.motion-group{border:0;padding:0 var(--gap)}
+details.motion-group[open]{padding-bottom:13px}
+.motion-group summary{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--text);cursor:pointer;list-style:none}
+.motion-group summary::-webkit-details-marker{display:none}
+.motion-group summary::before{content:'';width:5px;height:5px;border:solid var(--sub);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
+.motion-group[open] summary::before{transform:rotate(45deg)}
+.motion-group[open] summary{margin-bottom:4px}
+.motion-group summary .motion-seconds{margin-left:auto;font-weight:400;color:var(--sub)}
+.motion-group summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 .motion-list{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .motion-list.technical{grid-template-columns:1fr}
 .motion-list .motion-item{border:1px solid var(--line);text-align:left;justify-content:flex-start;height:27px;font-size:11px;color:var(--sub);padding:0 7px;gap:5px;background:var(--fill)}

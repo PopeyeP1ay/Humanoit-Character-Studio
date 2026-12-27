@@ -60,7 +60,9 @@ function oralMaterial(){
         vec3 l=normalize((vec4(dir,0.)*modelViewMatrix).xyz);
         float travel=max(0.,-localMouth.z)/max(.0001,l.z);
         vec2 hit=localMouth.xy+travel*l.xy;
-        return (1.-smoothstep(.55,1.45,length(hit/opening)))*smoothstep(.03,.4,l.z);
+        // Past the lips nothing is in the way of the light.
+        float outside=smoothstep(-.004,.006,localMouth.z);
+        return mix((1.-smoothstep(.55,1.45,length(hit/opening)))*smoothstep(.03,.4,l.z),smoothstep(-.2,.5,l.z),outside);
       }
     `+p.fragmentShader
       .replace('#include <color_fragment>',`#include <color_fragment>
@@ -230,6 +232,14 @@ function oralMaterial(){
   return {mat,light,shadow,wear}
 }
 
+// The crowns hold over 80,000 points and move with every frame of a motion.
+export function moveCrowns(from,to,start,end,[a,b,c,,d,e,f,,g,h,k,,x,y,z]){
+  for(let j=start;j<end;j+=3){
+    const u=from[j],v=from[j+1],w=from[j+2]
+    to[j]=a*u+d*v+g*w+x;to[j+1]=b*u+e*v+h*w+y;to[j+2]=c*u+f*v+k*w+z
+  }
+}
+
 export function dentition(group,head){
   const {mat,light,shadow,wear}=oralMaterial(),cavity=oralCavity(head.layout)
   const mesh=new T.Mesh(new T.BufferGeometry(),mat)
@@ -293,8 +303,7 @@ export function dentition(group,head){
       const jaws=posedJaws(current,current.teeth,shape)
       shadow.pose(jaws)
       for(const [i,{start,end}] of shape.arches.entries()){
-        const m=jaws[i]
-        for(let j=start*3;j<end*3;j+=3)p.fromArray(shape.positions,j).applyMatrix4(m).toArray(dst,j)
+        moveCrowns(shape.positions,dst,start*3,end*3,jaws[i].elements)
       }
       let k=shape.positions.length
       const fit=tongueFit(current,current.teeth,jaws,shape)

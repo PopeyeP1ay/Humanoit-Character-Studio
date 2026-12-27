@@ -3,6 +3,7 @@
 import {builtInFeet} from './foot-presets.js'
 import {builtInHands} from './hand-presets.js'
 import {nightPresets} from './night.js'
+import {facePresets} from './face-presets.js'
 import {builtInBodies} from './body-presets.js'
 export {petite} from './body-presets.js'
 
@@ -19,7 +20,8 @@ export const starter={
   feet:[...builtInFeet,footsiePreset],
   faces:[
     {id:'neutral',label:'Neutral',recommendedFill:'realistic'},
-    {id:'anime',label:'Anime',base:'neutral',animeFace:true,recommendedFill:'anime'}
+    {id:'anime',label:'Anime',base:'neutral',animeFace:true,recommendedFill:'anime'},
+    ...facePresets
   ],
   garments:[
     {id:'sandTop',type:'sandTop',name:'Sand crop top'},

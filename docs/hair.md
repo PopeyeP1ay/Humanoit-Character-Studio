@@ -2,6 +2,16 @@
 
 Open **Hair → Hairstyle → Library** and choose a style. **Edit hairstyle** opens the strand controls. If the hair covers the screen while you work, hold <kbd>Alt</kbd> and drag to orbit.
 
+## Turn a 3D head into hair
+
+Open **Hair → Hairstyle → Generate → From a 3D model → Open a 3D head** and pick a GLB whose skin is painted pure green, such as a Tripo or Meshy bust. **Convert** traces the scalp hair, mustache and sculpted beard as strands, matches the head to yours by its eyes, ears, mouth and chin, and reads the hair color from the texture. Review it, then **Apply hairstyle**.
+
+- Each part gets its own lock group, so a brush can be limited to the mustache or beard. Facial hair is pinned and keeps its own color.
+- **Facial hair → None** keeps only the scalp. **Convert eyebrows** is off because characters already have eyebrows.
+- The head must be upright, look forward and have under 200,000 faces. Painted stubble is skipped. Fill thin spots with **Finish → Thickness**.
+- Converted hair is labelled research-only on export, like every strand style outside the approved catalog, although SAFE-Hair is not used. Check the rights to your source model.
+- **Use as wig** opens the earlier wig fit with manual size and placement, also for magenta skin.
+
 ## Reconstruct guide curves from reference views
 
 The [reference guide workflow](../skills/humanoit-hair/references/photo.md#reconstruct-a-reference-hairstyle) uses the source checkout and a separately built local GroomLab core. It produces an editable .hair file. Import it under **Hair → Hairstyle → Library**. The browser and Companion can use the resulting design without the native solver.

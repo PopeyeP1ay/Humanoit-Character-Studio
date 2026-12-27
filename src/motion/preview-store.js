@@ -1,4 +1,4 @@
-import {motionOutfit,beforePatternSolve} from './preview-outfit.js'
+import {motionOutfit,beforePatternSolve,solvesPattern} from './preview-outfit.js'
 import {bodySurface} from '../head/body-surface.js'
 import {motionSettings} from './preview-rest-settings.js'
 import {lockMotionLength,unpackLockMotion} from '../hair-studio/locks/codec.js'
@@ -39,7 +39,7 @@ export async function previewBodyKey({body,model,state,items=[],cuff,template,ba
 // A completed variant also carries the unsolved attachments. Look it up
 // only on a full-loop miss and always publish a separate generation.
 export async function patternBaseKey(input,routine){
-  if(!input.items?.some(item=>item.pattern))return
+  if(!input.items?.some(solvesPattern))return
   return previewBodyKey({...input,items:beforePatternSolve(input.items)},routine)
 }
 
@@ -59,7 +59,7 @@ export async function loadPatternBase(patternKey,count,items){
   if(!loaded||loaded.generation!==match.generation)return
   const {samples,layouts,face,stats}=loaded
   for(const item of items){
-    if(!item.pattern)continue
+    if(!solvesPattern(item))continue
     const slots=layouts.map(l=>l.meshes.findIndex(m=>m.id===item.id))
     if(samples.some(s=>!(s.attachments?.[slots[s.id]] instanceof Float32Array)))return
   }

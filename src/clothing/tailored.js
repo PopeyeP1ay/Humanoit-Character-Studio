@@ -6,7 +6,7 @@ import {contactPanels,supportsPullover} from './pullover-contact.js'
 import {restFit} from './rest-fit.js'
 import {sweaterBody,bindSweaterCollar} from './sweater-body.js'
 import {sweaterSleeves} from './sweater-sleeves.js'
-import {BufferAttribute,BufferGeometry,Group,Mesh,Vector3} from 'three'
+import {Box3,Sphere,BufferAttribute,BufferGeometry,Group,Mesh,Vector3} from 'three'
 import {cutKey,drapeKey,fitKey,fullFitKey,readDrape} from './drape.js'
 import {bind} from './tailored-bind.js'
 import {createPoser} from '../posing/index.js'
@@ -343,7 +343,13 @@ export function createTailored(body,item,{refresh,identity,prepared}={}){
     // Section workers transfer positions and strain only. The decoder
     // computes normals on the final solved surface at playback time.
     if(!body.dynamicPreview){
-      g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox()
+      if(g.attributes.normal){
+        normals(positions,cut.indices,g.attributes.normal.array);g.attributes.normal.needsUpdate=true
+      }else g.computeVertexNormals()
+      if(previousFast){
+        (g.boundingBox??=new Box3()).setFromArray(positions)
+        g.boundingBox.getBoundingSphere(g.boundingSphere??=new Sphere())
+      }else{g.computeBoundingSphere();g.computeBoundingBox()}
     }
     dirty=false
   }

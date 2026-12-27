@@ -31,4 +31,7 @@ const anime={
   }
 }
 
-export const builtInBodies=[petite,anime]
+// His face, clothes and beard are written out in amos.js, so no outfit is listed here.
+const amos={id:'amos',base:'neutral',name:'Amos Thorne',character:'amos',outfit:[],motion:'Smoke',thumb:'./thumbs/bodies/amos.webp',recommendedFill:'realistic'}
+
+export const builtInBodies=[petite,anime,amos]
