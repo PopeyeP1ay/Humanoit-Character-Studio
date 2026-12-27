@@ -6,25 +6,33 @@
 
 HUMANOIT is a browser-based 3D character editor. The upstream project provides the foundations for character shaping, hair, clothing, posing, animation and export. This fork adds a Play sandbox, preview cameras and lighting, secondary motion controls, Windows startup tooling and a Live Motion workspace.
 
-## Live Motion demo
+## Meet Amos Thorne
 
-[![HUMANOIT tracking a smile, blinks and head turns in Live Motion](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Preview.webp)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4)
+[![Amos Thorne smoking, looking around, dancing, boxing and exercising in Humanoit](docs/amos-thorne.webp)](docs/amos-thorne.mp4)
 
-[Download the full 19-second demo (MP4, 8.4 MB)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4)
+A ready-to-play main character with his own clothes, beard, cigarette, smoke and motions. The 10-second clip is silent. [Open it as a video (MP4, 1080p, 2.6 MB)](docs/amos-thorne.mp4). It was recorded frame by frame from the editor, so it plays more smoothly than the live view on most computers.
 
 The **3.0** interface label describes the fork’s experimental feature series. The Git tag identifies a release and the version in package.json identifies the underlying editor package. Use the exact Git commit when reporting a problem.
 
 ## What is new in 3.0
 
-- **Amos Thorne**, a ready-to-play main character next to Petite and Anime. One click loads his clothes, beard, cigarette, smoke and animation.
-- **Scene** holds several characters and imported GLB props together, with a timeline and a different motion for each character.
-- **Physics** between characters and furniture. Pull hands, head or hips, sit a character down, press soft skin and put a prop in the mouth. Automatic or manual settings.
-- **MoCap** turns an imported or recorded video into an editable performance. **Live Motion** uses the webcam.
-- **Clothing** drafts garments to measure and sews them on the body.
-- **Hair** converts a 3D hair mesh to editable strands and adds a beard and mustache.
-- **Expressions and motions**: tongue controls, face presets, looping motions and full face and body tests.
+| Area | What you can do | Where |
+| --- | --- | --- |
+| **Main character** | Load Amos Thorne dressed and already moving with one click. An **Age** section shapes older faces | Character → Presets, or Scene → Objects → Add |
+| **Smoking** | Give any Humanoit character a cigarette with ember, ash and smoke, and play the smoking motion | Scene → Physics → Smoking |
+| **Scene** | Keep several characters and GLB props together. Select, move, turn, scale, hide, lock and undo | Scene |
+| **Timeline** | Give every character its own motions in a row with smooth changes | Scene → Timeline |
+| **Physics** | Characters collide, push and give way. Skin and clothing dent. Adjust weight, joints, softness and grip, or leave it on automatic | Scene → Physics |
+| **Pull joints** | Drag hands, arms, head or hips with the mouse. Pull the hips onto a sofa and the character sits | Scene, key T |
+| **Mouth** | Push a small object to the lips and the mouth opens around it | Scene → Physics → Put in mouth |
+| **MoCap** | Turn a video into a performance with body, hands and face, correct it and play it on any character | Animation → MoCap |
+| **Live Motion** | Drive the character with a webcam, also over a playing motion | Animation → Live Motion |
+| **Clothing** | Draft tops, dresses, skirts, trousers and shorts to the body and sew them on | Clothing → Library → Made to measure |
+| **Hair** | Turn a 3D hair, beard or mustache mesh into editable strands | Hair |
+| **Face** | 24 face presets, 51 more expressions and full tongue controls | Face |
+| **Motions** | 45 looping motions and 28 tests for the face and body | Animation → Library |
 
-See the [changelog](CHANGELOG.md) for details and [test limitations](TESTING.md) before relying on a workflow. Everything here is experimental.
+The [changelog](CHANGELOG.md) lists every change and the [editor guide](docs/editor.md) explains each tool. Everything here is experimental. Read the [test record and known limits](TESTING.md) before relying on a workflow.
 
 ## What you need
 
@@ -63,6 +71,19 @@ Open [the local editor](http://localhost:5848/editor) if it does not open by its
 
 The older [2.9 preview for Windows](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/tag/v2.9.0-preview.2) stays available. It does not include the 3.0 features.
 
+## What is included
+
+| Folder | Contents |
+| --- | --- |
+| `src` | The editor: characters, scene, physics, clothing, hair, motion and capture |
+| `companion`, `services` | The local helper that downloads, checks and converts packages |
+| `public` | Icons, previews, license texts and generated assets |
+| `docs` | Guides for the editor, hair, packages, Companion and MCP |
+| `scripts`, `tests` | Tools, checks and tests |
+| `mcp`, `integrations`, `skills` | Optional assistant and tool integrations |
+
+Included in the code: Amos and the other character designs, garment patterns, motion loops, face presets and expressions. Not included: the character models they are applied to, tracking models, `node_modules`, and anyone's projects or recordings.
+
 ## What is downloaded and why it is not in Git
 
 | What | Size | How you get it |
@@ -74,6 +95,12 @@ The older [2.9 preview for Windows](https://github.com/PopeyeP1ay/Humanoit-Chara
 | Portrait hair generator | See its terms | Optional, in Packages. **Internal noncommercial research only** |
 
 Models and textures belong to their publishers. Many may not be redistributed, so each user downloads them after reviewing the terms. Please do not add them, your projects or `node_modules` to a pull request. The [package guide](docs/packages.md) lists every source.
+
+## Live Motion demo
+
+[![HUMANOIT tracking a smile, blinks and head turns in Live Motion](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Preview.webp)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4)
+
+[Download the 19-second demo (MP4, 8.4 MB)](https://github.com/PopeyeP1ay/Humanoit-Character-Studio/releases/download/v2.9.0-preview.2/Humanoit-Live-Motion-Demo.mp4), recorded with version 2.9.
 
 ## Explore the editor
 

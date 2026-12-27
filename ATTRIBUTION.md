@@ -28,3 +28,5 @@ Before adding a screenshot, demo or asset, record the creator, source, exact rev
 ## Preview provenance
 
 The H icon and schematic cards come from scripts/preview-symbols.mjs. Other previews use the Humanoit procedural generators in scripts/clothing-cards/render.mjs, scripts/eyes/preset-cards.mjs and scripts/hair-studio/bust.mjs. The synthetic skin normal data comes from scripts/skin/micro.mjs. These previews illustrate controls and do not bundle private character packages. Windows platform tests incorporate upstream Humanoit changes from b995bd4.
+
+The Amos Thorne thumbnail (`public/thumbs/bodies/amos.webp`) and the silent guide clip (`docs/amos-thorne.webp`, `docs/amos-thorne.mp4`) were rendered in this edition by PopeyeP1ay in December 2026. The character design is original to this fork. They are pictures only and contain no model, rig, texture file or sound. The character base they show is downloaded separately under its publisher's terms, and the software license does not cover it.

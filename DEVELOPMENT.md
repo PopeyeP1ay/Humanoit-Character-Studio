@@ -11,12 +11,12 @@ Start with `humanoit.bat` on Windows or `npm run dev` elsewhere. See the [README
 | 1 Repair | Done, tested in the running app |
 | 2 Interface consolidation | Done, tested in the running app |
 | 3 Character and rigging | Not started |
-| 4 Animation | MoCap done and measured. Other animation work not started |
-| 5 Clothing | Not started |
+| 4 Animation | MoCap, motion library, tests and scene timeline done. Curves and layers not started |
+| 5 Clothing | Made-to-measure garments done. Other clothing work not started |
 | 6 Hair | Started. 3D head to strands works. WebGPU rendering not started |
 | 7 Physics | Character contact, yielding joints, grips and skin dents done. Ragdoll, balance and get-up not started |
-| 8 Play and Simulation | Only the shared workspaces exist |
-| 9 Finalization | Not started |
+| 8 Play and Simulation | Shared workspaces and physics settings. A deeper merge is not started |
+| 9 Finalization | 3.0 preview: guide, installer and clean-copy checks done |
 
 **Next:** Phase 3, starting with editing imported characters.
 
@@ -172,7 +172,6 @@ Contact tests: `tests/platform/scene-contact.test.mjs`. The companion test group
 - GLB and FBX animation export of a take. BVH works.
 - Take performances with worn clothing and hair were not checked closely.
 - Older scripts in `scripts/qa/` such as `workspace.mjs` still use the previous navigation names.
-- `patch-scene-*.mjs` and `panel.js.before-*.bak` are earlier leftovers. They are not used. Originals of every changed file are in `E:\Humanoit-Backups\2026-12-26-phase1`, and the state before the redesign in `2026-12-26-design`.
 
 ## Roadmap
 
@@ -231,6 +230,5 @@ Contact tests: `tests/platform/scene-contact.test.mjs`. The companion test group
 
 ## Rules
 
-- E: for downloads, caches and temporary files. Nothing large on C:.
 - Do not push, publish or accept third-party terms without the owner's approval.
 - Keep models, rigs and textures with unclear rights out of Git, the web build and the installer. See `AGENTS.md`.

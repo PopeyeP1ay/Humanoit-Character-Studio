@@ -1,13 +1,16 @@
 # Validation record
 
-Local Windows x64, Node and existing lockfile dependencies. No new libraries installed. Use E: for all temporary paths and caches.
+Windows 11 x64. Rows marked 3.0 describe version 3.0.0 preview 1. The other rows are older and were not repeated.
 
 | Check | Result |
 | --- | --- |
-| npm run test:public | 280 passed, 13 skipped, 0 failed |
-| Motion suite plus live and navigation tests | 134 passed, 0 failed. Overlaps the public suite. Requires private runtime data. |
+| npm run test:public (3.0) | 345 passed, 13 skipped, 0 failed, from a clean copy without character files |
+| Full test suite (3.0) | 109 tests failed. 105 already failed before this work, mostly because private Epic runtime files are missing. Three new ones need the same missing files. One was a real error and is fixed |
+| Windows installer (3.0) | Install-and-Start.bat installed 150 packages in a new folder with a space in its name and started Companion and the editor |
+| First start without character files (3.0) | The setup screen opened without page errors. The character download itself was not repeated on a second computer |
+| Scene check in the running app (3.0) | Selection, gizmo, duplicate, undo, playback, workspaces and scene files passed with the default character |
 | npm run licenses:check | Passed |
-| Vite web build with output redirected to E: | Passed with bundler warnings including mixed JSON import attributes and chunk sizes |
+| Vite web build | Passed with bundler warnings including mixed JSON import attributes and chunk sizes |
 | Native body evaluation | 54,412 finite vertices for each target. Solved values approximately −1.691 and +1.691. This checks the fitted geometry, not anatomy or authoring workflow. |
 | Isolated Edge panel test | Local one-second video, real worker files and local MediaPipe packages with test package loading. Cancel, retry, 15 samples, 52 facial scores, disposal. No webcam activation. |
 | Scene tests | Synthetic GLB duplication and playback, archive round trip, malformed input, independent materials, shared geometry, locked and hidden actors, ground and collision separation at 2, 4 and 8 moving actors plus an anchor. |

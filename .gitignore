@@ -123,6 +123,8 @@ leg-widths.json
 *.dng
 *.DNG
 !/public/thumbs/bodies/amos.webp
+!/docs/amos-thorne.webp
+!/docs/amos-thorne.mp4
 !/public/humanoit.png
 !/public/humanoit-favicon.png
 !/public/hair-bust/lime-back.png

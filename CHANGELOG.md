@@ -1,6 +1,8 @@
-# Local changes since 27af3d5
+# Changelog
 
-Unreleased development work on feature/rgbmocap-integration.
+## 3.0.0 preview 1
+
+Everything new since 2.9.0 preview 2.
 
 - Registered the missing Video icon and retained the local MoCap shortcut.
 - Added Creator body studies and corrected the absent male mannequin claim.
@@ -51,4 +53,14 @@ Unreleased development work on feature/rgbmocap-integration.
 - New look with one header row, an icon rail for tool pages and a matching start screen. Removed the donation button.
 - Details, measurements and open work are in DEVELOPMENT.md.
 
-One new dependency, onnxruntime-web 1.31.1. No public version, launcher or external project change.
+- The README explains requirements, installation, updates, what is included and what is downloaded. It shows Amos in a silent 10-second clip.
+- **Install-and-Start.bat** installs again when an update changes the dependency list. Windows scripts keep Windows line endings in every download.
+
+One new dependency, onnxruntime-web 1.31.1. Run `npm ci` after updating.
+
+### Known limits
+
+- Exported files do not contain the cigarette or its smoke.
+- When another character is the active one, Amos's jeans lose their denim detail and his jacket shows a small gap.
+- There is no ragdoll, balance, stepping or getting up yet.
+- The first playback of a fully dressed character can take a few seconds to start.

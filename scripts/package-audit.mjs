@@ -62,6 +62,12 @@ const resources=new Map([
   ['hair-solver/mesh_to_groom.wasm','74add5e476fb62733bdff0c3e9721c280858439fa4686fb19093a646721764df'],
   ['hair-solver/mesh_to_groom_64.wasm','ea489f48bccc491948b389d21606f03d69b3e46e3dce0e6dfa5b3e1a57b52ad2']
 ])
+// Reviewed guide media, recorded from the editor for the README. Pinned byte for
+// byte: a changed or additional clip needs its own review.
+const guideMedia=new Map([
+  ['docs/amos-thorne.webp','b1ebb11f583260fdbdecdfb160c660204153004fa54bbfc93cccabfb7bd14723'],
+  ['docs/amos-thorne.mp4','a092eb4bbda37315ecd142b5aa75475952884c72ec2210c35f2cab7080b7e157']
+])
 // The locked meshoptimizer JavaScript embeds WASM in chunks. Match those
 // exact fragments instead of exempting every bundle that contains one.
 const fragments=text=>text.match(/[A-Za-z0-9+/_-]{96,}/g)??[]
@@ -83,6 +89,7 @@ function inspect(name,bytes,asset){
       unsafe.add('Unrecognized vision runtime · '+name)
     return hash
   }
+  if(guideMedia.get(name)===hash)return hash
   if(modelRuntime.test(name)){
     if(hash!==sha(readFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm')))
       unsafe.add('Unrecognized model runtime · '+name)
