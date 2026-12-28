@@ -1,6 +1,7 @@
 // Metadata only. This never accepts terms, retrieves models or updates pins.
 import {readFile} from 'node:fs/promises'
 import {characterSourceUrl} from '../../services/character-download.mjs'
+import {allowedRedirect} from '../../services/package-download.mjs'
 import {managed} from '../../services/package-catalog.mjs'
 import {anatomyArchive} from '../../services/anatomy-source.mjs'
 import pins from '../../services/character-pins.json' with {type:'json'}
@@ -20,9 +21,20 @@ for(const {wheels} of Object.values(pythonTargets)){
   }
 }
 
+// Follows only the redirects the installer itself accepts.
+async function head(source){
+  const signal=AbortSignal.timeout(15000),origin=new URL(source)
+  let url=origin
+  for(let i=0;i<7;i++){
+    const response=await fetch(url,{method:'HEAD',redirect:'manual',headers:{'accept-encoding':'identity'},signal})
+    if(![301,302,303,307,308].includes(response.status)||!response.headers.has('location'))return response
+    url=new URL(response.headers.get('location'),url)
+    if(!allowedRedirect(origin,url))throw Error('Unexpected redirect to '+url.host)
+  }
+  throw Error('Too many redirects')
+}
 async function check(url,expected){
-  const response=await fetch(url,{method:'HEAD',redirect:'error',headers:{'accept-encoding':'identity'},
-    signal:AbortSignal.timeout(15000)})
+  const response=await head(url)
   if(response.status!==200)throw Error('HTTP '+response.status)
   const length=response.headers.get('content-length')
   if(expected!==null&&length!==null&&Number(length)!==expected)

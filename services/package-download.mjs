@@ -5,7 +5,7 @@ import {pipeline} from 'node:stream/promises'
 import {createInflateRaw} from 'node:zlib'
 
 const transferSize=asset=>asset.compressed??asset.bytes
-function allowedRedirect(original,url){
+export function allowedRedirect(original,url){
   if(url.protocol!=='https:'||url.username||url.password||url.port)return false
   if(url.host===original.host)return true
   if(original.host==='humanoit.dev'&&/^\/companion\/humanoit-companion-cli-[0-9a-f]{16}\.zip$/.test(original.pathname))
